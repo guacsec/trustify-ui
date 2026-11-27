@@ -102,6 +102,9 @@ jobs:
   e2e-integration-tests:
     needs: check-images
     runs-on: ubuntu-latest
+    env:
+      # Keep custom database images' own startup commands and tuning.
+      COMPOSE_FILE: ${{ inputs.server_db_image == '' && 'docker-compose.yaml:e2e/etc/compose.ci-db.yaml' || 'docker-compose.yaml' }}
     steps:
       - name: Download artifact
         if: "${{ inputs.artifact != '' }}"
@@ -130,6 +133,9 @@ jobs:
           server_db_image: ${{ inputs.server_db_image }}
 
       - name: Run Playwright tests
+        id: playwright
+        env:
+          CHECK_SEEDED_SBOM_LIST: ${{ inputs.run_ui_tests && inputs.server_db_image == '' }}
         run: |
           script=""
           if [ "${{ inputs.run_api_tests }}" = "true" ] && [ "${{ inputs.run_ui_tests }}" = "true" ]; then
@@ -143,6 +149,10 @@ jobs:
           echo "script to run: ${script}"
 
           PW_TEST_CONNECT_WS_ENDPOINT=ws://localhost:5000/ TRUSTIFY_UI_URL=http://localhost:8080 AUTH_REQUIRED=false npm run -w e2e $script
+
+      - name: Show API and database logs on test failure
+        if: failure() && steps.playwright.outcome == 'failure'
+        run: docker compose logs --no-color --tail=100 trustify trustify-db
 
       - name: Upload Playwright artifacts
         if: failure() # only upload if tests failed
