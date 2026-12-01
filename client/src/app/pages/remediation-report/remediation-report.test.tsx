@@ -93,6 +93,15 @@ const renderReport = (url = REPORT_URL) => {
   return { router, ...render(<RouterProvider router={router} />) };
 };
 
+/** Locate a package row and its cells within the remediation packages table. */
+const getPackageRow = (name: string | RegExp) => {
+  const table = screen.getByRole("grid", {
+    name: "Packages with remediations",
+  });
+  const row = within(table).getByRole("row", { name });
+  return { row, cells: within(row).getAllByRole("cell") };
+};
+
 describe("RemediationReport", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -220,11 +229,7 @@ describe("RemediationReport", () => {
     renderReport();
 
     // Then only the display versions are decoded, in the appropriate columns.
-    const table = screen.getByRole("grid", {
-      name: "Packages with remediations",
-    });
-    const row = within(table).getByRole("row", { name: /awscli/ });
-    const cells = within(row).getAllByRole("cell");
+    const { row, cells } = getPackageRow(/awscli/);
     expect(cells[1]).toHaveTextContent(`${current}+rhlw.1`);
     expect(cells[2]).toHaveTextContent(`${recommended}+rhlw.1`);
     expect(within(row).queryByText(/%2B/)).not.toBeInTheDocument();
@@ -257,17 +262,10 @@ describe("RemediationReport", () => {
     renderReport();
 
     // Then equal raw identifiers show Applied; decoded equality alone does not.
-    const table = screen.getByRole("grid", {
-      name: "Packages with remediations",
-    });
-    const appliedCells = within(
-      within(table).getByRole("row", { name: /awscli/ }),
-    ).getAllByRole("cell");
+    const { cells: appliedCells } = getPackageRow(/awscli/);
     expect(appliedCells[1]).toHaveTextContent("1.45.26+rhlw.1");
     expect(appliedCells[2]).toHaveTextContent("Applied");
-    const otherCells = within(
-      within(table).getByRole("row", { name: /other/ }),
-    ).getAllByRole("cell");
+    const { cells: otherCells } = getPackageRow(/other/);
     expect(otherCells[1]).toHaveTextContent("1.45.26+rhlw.1");
     expect(otherCells[2]).toHaveTextContent("1.45.26+rhlw.1");
     expect(otherCells[2]).not.toHaveTextContent("Applied");
@@ -297,12 +295,7 @@ describe("RemediationReport", () => {
     renderReport();
 
     // Then the package still renders with safe empty version cells.
-    const table = screen.getByRole("grid", {
-      name: "Packages with remediations",
-    });
-    const cells = within(
-      within(table).getByRole("row", { name: /awscli/ }),
-    ).getAllByRole("cell");
+    const { cells } = getPackageRow(/awscli/);
     expect(cells[1]).toBeEmptyDOMElement();
     expect(cells[2]).toHaveTextContent(/^$/);
   });
