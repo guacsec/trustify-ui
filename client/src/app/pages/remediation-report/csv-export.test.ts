@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { RecommendReportPackage } from "@app/client";
 import { downloadCsv } from "./csv-export";
@@ -21,6 +21,70 @@ const makePackage = (
 });
 
 describe("downloadCsv", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** Verifies malformed version escapes do not prevent a CSV download. */
+  it("exports safe empty versions for malformed percent escapes", async () => {
+    // Given invalid percent escapes in both version fields.
+    mockedSaveAs.mockClear();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const packages = [
+      makePackage({
+        purl: "pkg:pypi/awscli@1.0%ZZ",
+        recommended_purl: "pkg:pypi/awscli@2.0%",
+      }),
+    ];
+
+    // When downloading the CSV.
+    downloadCsv(packages, new Map([["sbom-id-1", "my-sbom.json"]]));
+    const [blob] = mockedSaveAs.mock.calls[0] as [Blob, string];
+    const text = await blob.text();
+
+    // Then the export still contains the package, with empty version columns.
+    expect(text.split("\n")[1]).toBe("awscli,,,my-sbom.json,CVE-2021-44228");
+  });
+
+  /** Verifies both CSV version columns decode Lightwell versions exactly once. */
+  it("exports decoded current and recommended versions without changing PURLs", async () => {
+    // Given encoded current/recommended PURLs, including an already-applied row.
+    mockedSaveAs.mockClear();
+    const packages = [
+      makePackage({
+        purl: "pkg:pypi/awscli@1.42.47%2Brhlw.1",
+        recommended_purl: "pkg:pypi/awscli@1.42.61%2Brhlw.1?arch=src",
+      }),
+      makePackage({
+        purl: "pkg:pypi/awscli@1.45.5%2Brhlw.1",
+        recommended_purl: "pkg:pypi/awscli@1.45.26%2Brhlw.1",
+      }),
+      makePackage({
+        purl: "pkg:pypi/awscli@1.45.26%2Brhlw.1",
+        recommended_purl: "pkg:pypi/awscli@1.45.26%2Brhlw.1",
+      }),
+      makePackage({
+        purl: "pkg:generic/example@1.0%252Bbuild",
+        recommended_purl: "pkg:generic/example@2.0%252Bbuild",
+      }),
+    ];
+    const originalPackages = structuredClone(packages);
+
+    // When downloading the real CSV output.
+    downloadCsv(packages, new Map([["sbom-id-1", "my-sbom.json"]]));
+    const [blob] = mockedSaveAs.mock.calls[0] as [Blob, string];
+    const text = await blob.text();
+
+    // Then CSV columns contain display versions, while input identifiers stay raw.
+    expect(text.split("\n").slice(1)).toEqual([
+      "awscli,1.42.47+rhlw.1,1.42.61+rhlw.1,my-sbom.json,CVE-2021-44228",
+      "awscli,1.45.5+rhlw.1,1.45.26+rhlw.1,my-sbom.json,CVE-2021-44228",
+      "awscli,1.45.26+rhlw.1,1.45.26+rhlw.1,my-sbom.json,CVE-2021-44228",
+      "example,1.0%2Bbuild,2.0%2Bbuild,my-sbom.json,CVE-2021-44228",
+    ]);
+    expect(packages).toEqual(originalPackages);
+  });
+
   it("generates RFC 4180 CSV with correct headers and columns", async () => {
     mockedSaveAs.mockClear();
 

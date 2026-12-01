@@ -1,3 +1,5 @@
+import { decomposePurl } from "@app/utils/utils";
+
 /** Extract the package name from a PURL string (type+namespace+name+version). */
 export const extractName = (purl: string): string => {
   return (
@@ -9,8 +11,7 @@ export const extractName = (purl: string): string => {
   );
 };
 
-/** Extract the version from a PURL string. */
+/** Extract the decoded display version, or an empty string for invalid PURLs. */
 export const extractVersion = (purl: string): string => {
-  const afterAt = purl.split("@")[1] ?? "";
-  return afterAt.split("?")[0] ?? "";
+  return decomposePurl(purl)?.version ?? "";
 };

@@ -1,6 +1,13 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import {
   type MockedFunction,
+  afterEach,
   beforeEach,
   describe,
   expect,
@@ -87,6 +94,10 @@ const renderReport = (url = REPORT_URL) => {
 };
 
 describe("RemediationReport", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockedUseFetchRemediationReport.mockReturnValue(makeHookResult());
@@ -182,6 +193,118 @@ describe("RemediationReport", () => {
     expect(screen.getByText("2.17.1")).toBeInTheDocument();
     expect(screen.getByText("1.10")).toBeInTheDocument();
     expect(screen.queryByText("Applied")).not.toBeInTheDocument();
+  });
+
+  /** Verifies decoded versions reach both table columns without mutating PURLs. */
+  it.each([
+    ["1.42.47", "1.42.61"],
+    ["1.42.61", "1.42.47"],
+    ["1.45.26", "1.45.5"],
+    ["1.45.5", "1.45.26"],
+  ])("displays Lightwell versions %s and %s", (current, recommended) => {
+    // Given serialized PURLs with encoded version components.
+    const report: RecommendReportResponse = {
+      ...sampleReport,
+      packages: [
+        {
+          ...sampleReport.packages[0]!,
+          purl: `pkg:pypi/awscli@${current}%2Brhlw.1`,
+          recommended_purl: `pkg:pypi/awscli@${recommended}%2Brhlw.1`,
+        },
+      ],
+    };
+    const originalReport = structuredClone(report);
+    mockedUseFetchRemediationReport.mockReturnValue(makeHookResult({ report }));
+
+    // When rendering the real report table.
+    renderReport();
+
+    // Then only the display versions are decoded, in the appropriate columns.
+    const table = screen.getByRole("grid", {
+      name: "Packages with remediations",
+    });
+    const row = within(table).getByRole("row", { name: /awscli/ });
+    const cells = within(row).getAllByRole("cell");
+    expect(cells[1]).toHaveTextContent(`${current}+rhlw.1`);
+    expect(cells[2]).toHaveTextContent(`${recommended}+rhlw.1`);
+    expect(within(row).queryByText(/%2B/)).not.toBeInTheDocument();
+    expect(within(row).queryByText("Applied")).not.toBeInTheDocument();
+    expect(report).toEqual(originalReport);
+  });
+
+  /** Verifies Applied still depends on raw PURL equality, not decoded versions. */
+  it("preserves Applied behavior for equal and differently encoded PURLs", () => {
+    // Given equal Lightwell identifiers and equivalent but nonidentical PURLs.
+    const report: RecommendReportResponse = {
+      ...sampleReport,
+      packages: [
+        {
+          ...sampleReport.packages[0]!,
+          purl: "pkg:pypi/awscli@1.45.26%2Brhlw.1",
+          recommended_purl: "pkg:pypi/awscli@1.45.26%2Brhlw.1",
+        },
+        {
+          ...sampleReport.packages[0]!,
+          purl: "pkg:generic/other@1.45.26%2Brhlw.1",
+          recommended_purl: "pkg:generic/other@1.45.26+rhlw.1",
+        },
+      ],
+    };
+    const originalReport = structuredClone(report);
+    mockedUseFetchRemediationReport.mockReturnValue(makeHookResult({ report }));
+
+    // When rendering the report.
+    renderReport();
+
+    // Then equal raw identifiers show Applied; decoded equality alone does not.
+    const table = screen.getByRole("grid", {
+      name: "Packages with remediations",
+    });
+    const appliedCells = within(
+      within(table).getByRole("row", { name: /awscli/ }),
+    ).getAllByRole("cell");
+    expect(appliedCells[1]).toHaveTextContent("1.45.26+rhlw.1");
+    expect(appliedCells[2]).toHaveTextContent("Applied");
+    const otherCells = within(
+      within(table).getByRole("row", { name: /other/ }),
+    ).getAllByRole("cell");
+    expect(otherCells[1]).toHaveTextContent("1.45.26+rhlw.1");
+    expect(otherCells[2]).toHaveTextContent("1.45.26+rhlw.1");
+    expect(otherCells[2]).not.toHaveTextContent("Applied");
+    expect(report).toEqual(originalReport);
+  });
+
+  /** Verifies malformed version escapes cannot prevent the report rendering. */
+  it("renders safe empty versions for malformed percent escapes", () => {
+    // Given invalid percent escapes in both version fields.
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockedUseFetchRemediationReport.mockReturnValue(
+      makeHookResult({
+        report: {
+          ...sampleReport,
+          packages: [
+            {
+              ...sampleReport.packages[0]!,
+              purl: "pkg:pypi/awscli@1.0%ZZ",
+              recommended_purl: "pkg:pypi/awscli@2.0%",
+            },
+          ],
+        },
+      }),
+    );
+
+    // When rendering the report.
+    renderReport();
+
+    // Then the package still renders with safe empty version cells.
+    const table = screen.getByRole("grid", {
+      name: "Packages with remediations",
+    });
+    const cells = within(
+      within(table).getByRole("row", { name: /awscli/ }),
+    ).getAllByRole("cell");
+    expect(cells[1]).toBeEmptyDOMElement();
+    expect(cells[2]).toHaveTextContent(/^$/);
   });
 
   /** Verifies that all packages from the API response appear in the table (no hidden rows). */
