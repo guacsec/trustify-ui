@@ -56,11 +56,11 @@
     "@vitejs/plugin-react": "^5.1.4",
     "jsdom": "^28.0.0",
     "react-dropzone": "^14.4.1",
-    "vite": "^8.3.5",
+    "vite": "^8.4.0",
     "vite-plugin-ejs": "^2.0.0",
     "vite-plugin-istanbul": "^9.0.1",
     "vite-plugin-static-copy": "^4.1.1",
-    "@vitest/coverage-v8": "^5.0.5",
+    "@vitest/coverage-v8": "^5.1.2",
     "vitest": "^5.0.5"
   },
   "browserslist": {
