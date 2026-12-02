@@ -9,6 +9,7 @@ volumes:
 services:
   trustify-db:
     image: ${POSTGRESQL_IMAGE}
+    command: [ "postgres", "-c", "max_connections=300" ]
     volumes:
       - trustify-postgres-data:/var/lib/postgresql/data
     environment:
