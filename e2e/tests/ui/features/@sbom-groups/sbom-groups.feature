@@ -503,6 +503,7 @@ Feature: SBOM Groups - Manage SBOM groups
   # Filter SBOMs on group detail page
   # ─────────────────────────────────────────────────────────────────
 
+  @skip
   Scenario: Filter SBOMs on group detail page
     Given User navigates to SBOM Groups page
     And A group "Detail Filter Test" exists

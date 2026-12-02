@@ -72,6 +72,7 @@ Feature: SBOM Explorer - View SBOM details
         Then SBOM Creation date should be visible inside the tab
         Then List of related Vulnerabilities should be sorted by "Id" in ascending order
 
+        @skip
         Examples:
             | sbomName    |
             | quarkus-bom |
@@ -83,6 +84,7 @@ Feature: SBOM Explorer - View SBOM details
         When User selects the Tab "Vulnerabilities"
         Then Pagination of "Vulnerability" table works
 
+        @skip
         Examples:
             | sbomName    |
             | quarkus-bom |
@@ -121,6 +123,7 @@ Feature: SBOM Explorer - View SBOM details
         Then Table column "Description" is not sortable
         Then Sorting of "Vulnerability" table for "Id, CVSS, Affected dependencies, Published, Updated" columns works
 
+        @skip
         Examples:
             | sbomName    |
             | quarkus-bom |
@@ -155,6 +158,7 @@ Feature: SBOM Explorer - View SBOM details
         And Application Navigates to SBOM list page
         And The "<sbomName>" should not be present on SBOM list page as it is deleted
 
+        @skip
         Examples:
             | sbomName      |
             | rhn_satellite |

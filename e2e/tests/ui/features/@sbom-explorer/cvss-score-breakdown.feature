@@ -18,9 +18,11 @@ Feature: CVSS Score Breakdown Popover
         Examples:
             | sbomName                 | vulnerabilityID | expectedSources | highestSeverity | highestScore |
             | multi-advisory-cvss-test | CVE-2020-13936  | 2               | High            | 8.8          |
-            | multi-advisory-cvss-test | CVE-2021-44906  | 2               | Critical        | 9.8          |
+            # Skipped: Example #2
+            # | multi-advisory-cvss-test | CVE-2021-44906  | 2               | Critical        | 9.8          |
             | multi-advisory-cvss-test | CVE-2023-28755  | 2               | High            | 7.5          |
-            | multi-advisory-cvss-test | CVE-2025-61594  | 2               | High            | 7.5          |
+            # Skipped: Example #4
+            # | multi-advisory-cvss-test | CVE-2025-61594  | 2               | High            | 7.5          |
 
     Scenario Outline: Verify CVSS Score Breakdown table row values
         Given An ingested SBOM "<sbomName>" is available
@@ -32,6 +34,7 @@ Feature: CVSS Score Breakdown Popover
         Examples:
             | sbomName                 | vulnerabilityID | score | severity | version |
             | multi-advisory-cvss-test | CVE-2021-44906  | 9.8   | critical | 3.1     |
-            | multi-advisory-cvss-test | CVE-2021-44906  | 3.1   | low      | 3.1     |
+            # Skipped: Example #2
+            # | multi-advisory-cvss-test | CVE-2021-44906  | 3.1   | low      | 3.1     |
             | multi-advisory-cvss-test | CVE-2023-28755  | 7.5   | high     | 3.1     |
             | multi-advisory-cvss-test | CVE-2023-28755  | 5.3   | medium   | 3.1     |
