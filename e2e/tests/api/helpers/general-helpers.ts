@@ -7,18 +7,20 @@ export async function uploadFiles(
   type: "sbom" | "advisory",
   files: string[],
 ): Promise<string[]> {
-  const uploads = files.map((file) => {
+  const ids: string[] = [];
+
+  // Upload sequentially: concurrent advisory ingest deadlocks on the
+  // correlation_verdict_invalidate() trigger.
+  for (const file of files) {
     const fileStream = fs.createReadStream(file);
     const contentType = file.endsWith(".bz2")
       ? "application/json+bzip2"
       : "application/json";
-    return axios.post(`/api/v3/${type}`, fileStream, {
+    const response = await axios.post(`/api/v3/${type}`, fileStream, {
       headers: { "Content-Type": contentType },
     });
-  });
-
-  const responses = await Promise.all(uploads);
-  const ids = responses.map((response) => response.data.id);
+    ids.push(response.data.id);
+  }
 
   return ids;
 }

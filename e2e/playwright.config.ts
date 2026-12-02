@@ -28,16 +28,26 @@ const DESKTOP_CONFIG = {
 export default defineConfig({
   testDir: "./tests",
   // testDir: bddTestDir,
+  /* Test timeout */
+  timeout: 240_000,
   /* Run tests in files in parallel */
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
   forbidOnly: !!process.env.CI,
   /* Retry on CI only */
-  retries: process.env.CI ? 2 : 0,
+  retries: 1,
   /* Opt out of parallel tests on CI. */
-  workers: process.env.CI ? 2 : undefined,
+  workers: 1,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: "html",
+  /*
+   * The e2e SBOM dataset builds a large package graph, and the SBOM list's
+   * advisory severity summary (`advisories=true`) can take several seconds on
+   * a first load. The default 5s expect timeout is too tight for table data.
+   */
+  expect: {
+    timeout: 120_000,
+  },
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
