@@ -49,15 +49,21 @@ describe("extractVersion", () => {
     expect(extractVersion(purl)).toBe(expected);
   });
 
-  /** Verifies invalid identifiers and percent escapes cannot crash consumers. */
+  /** Verifies malformed identifiers return a silent, safe display fallback. */
   it.each(["", "not-a-purl", "pkg:pypi/awscli@1.0%ZZ", "pkg:pypi/awscli@1.0%"])(
-    "returns an empty version for malformed input %s",
+    "returns an empty version without logging for malformed input %s",
     (purl) => {
-      // Given malformed input; the shared parser logs its handled errors.
-      vi.spyOn(console, "error").mockImplementation(() => {});
+      // Given malformed input whose parse failure is expected and handled.
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
 
-      // When extracting the version, then a safe display fallback is returned.
-      expect(extractVersion(purl)).toBe("");
+      // When extracting its display version.
+      const version = extractVersion(purl);
+
+      // Then the empty fallback does not emit an error for a handled failure.
+      expect(version).toBe("");
+      expect(consoleError).not.toHaveBeenCalled();
     },
   );
 

@@ -194,11 +194,13 @@ describe("downloadCsv", () => {
     );
   });
 
-  /** Verifies malformed version escapes do not prevent a CSV download. */
-  it("exports safe empty versions for malformed percent escapes", async () => {
+  /** Verifies malformed version escapes neither prevent export nor log errors. */
+  it("exports safe empty versions without logging malformed percent escapes", async () => {
     // Given invalid percent escapes in both version fields.
     mockedSaveAs.mockClear();
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
     const packages = [
       makePackage({
         purl: "pkg:pypi/awscli@1.0%ZZ",
@@ -213,6 +215,7 @@ describe("downloadCsv", () => {
 
     // Then the export still contains the package, with empty version columns.
     expect(text.split("\n")[1]).toBe("awscli,,,my-sbom.json,CVE-2021-44228");
+    expect(consoleError).not.toHaveBeenCalled();
   });
 
   /** Verifies both CSV version columns decode Lightwell versions exactly once. */

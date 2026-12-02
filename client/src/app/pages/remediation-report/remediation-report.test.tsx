@@ -272,10 +272,12 @@ describe("RemediationReport", () => {
     expect(report).toEqual(originalReport);
   });
 
-  /** Verifies malformed version escapes cannot prevent the report rendering. */
-  it("renders safe empty versions for malformed percent escapes", () => {
+  /** Verifies malformed version escapes neither prevent rendering nor log errors. */
+  it("renders safe empty versions without logging malformed percent escapes", () => {
     // Given invalid percent escapes in both version fields.
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
     mockedUseFetchRemediationReport.mockReturnValue(
       makeHookResult({
         report: {
@@ -298,6 +300,7 @@ describe("RemediationReport", () => {
     const { cells } = getPackageRow(/awscli/);
     expect(cells[1]).toBeEmptyDOMElement();
     expect(cells[2]).toHaveTextContent(/^$/);
+    expect(consoleError).not.toHaveBeenCalled();
   });
 
   /** Verifies that all packages from the API response appear in the table (no hidden rows). */
