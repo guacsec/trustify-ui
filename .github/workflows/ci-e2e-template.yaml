@@ -102,9 +102,6 @@ jobs:
   e2e-integration-tests:
     needs: check-images
     runs-on: ubuntu-latest
-    env:
-      # Keep custom database images' own startup commands and tuning.
-      COMPOSE_FILE: ${{ inputs.server_db_image == '' && 'docker-compose.yaml:e2e/etc/compose.ci-db.yaml' || 'docker-compose.yaml' }}
     steps:
       - name: Download artifact
         if: "${{ inputs.artifact != '' }}"

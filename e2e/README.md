@@ -29,14 +29,15 @@
 
 ## Diagnosing SBOM list failures in CI
 
-The E2E workflow disables PostgreSQL JIT for the stock test database only.
+The E2E and coverage workflows disable PostgreSQL JIT for the stock test
+database only. Custom database images keep their own startup settings.
 On the seeded dataset, JIT compilation of the advisory-count query can take
 longer than Playwright's table assertion. To use the same settings locally,
 start a disposable stack with
 `docker compose -f docker-compose.yaml -f e2e/etc/compose.ci-db.yaml up -d`.
 
-After ingestion, CI checks the same first page the browser loads, including
-advisory counts. To run that check locally, set `CHECK_SEEDED_SBOM_LIST=true`
+After ingestion, the E2E workflow checks the same first page the browser
+loads, including advisory counts. To run that check locally, set `CHECK_SEEDED_SBOM_LIST=true`
 against the disposable database. If it fails, compare the logged request
 with `advisories=false` on the same data before changing a browser timeout.
 
