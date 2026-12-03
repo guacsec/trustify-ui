@@ -22,7 +22,7 @@
   "author": "",
   "license": "ISC",
   "devDependencies": {
-    "@playwright/test": "^1.60.0",
+    "@playwright/test": "^1.65.2",
     "axios": "^1.20.0",
     "playwright-bdd": "^9.2.0"
   }
