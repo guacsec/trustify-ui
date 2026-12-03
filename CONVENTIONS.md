@@ -323,7 +323,7 @@ When the backend OpenAPI spec changes:
 - Follow Conventional Commits: `<type>[optional scope]: <description>`
 - Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`
 - Reference the Jira issue in the commit footer (e.g., `Implements TC-123`)
-- AI-assisted commits include `--trailer="Assisted-by: Claude Code"`
+- AI-assisted commits include an `Assisted-by: <tool> (<model>)` trailer (e.g., `--trailer="Assisted-by: OpenCode (GPT-6.1 Sol)"`). Name both the harness and the model that produced the change.
 
 ## Dependencies
 
