@@ -40,7 +40,6 @@ function renderAdvisory(documentId: string, description: string | null) {
 }
 
 describe("Advisory details header", () => {
-  /** The header describes the named CVE, not the first vulnerability or its title. */
   it("shows the matching CVE description beneath its name", () => {
     const heading = renderAdvisory(cve, "Description of this CVE.");
     expect(heading.nextElementSibling).toHaveTextContent(
