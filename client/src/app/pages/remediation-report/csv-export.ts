@@ -3,11 +3,20 @@ import { saveAs } from "file-saver";
 import type { RecommendReportPackage } from "@app/client";
 import { extractName, extractVersion } from "./purl-utils";
 
+/**
+ * Escape CSV syntax and prefix spreadsheet-sensitive values with a quoted tab.
+ * The export-only text marker remains part of the underlying CSV field data.
+ * See https://owasp.org/www-community/attacks/CSV_Injection.
+ */
 const escapeField = (value: string): string => {
-  if (value.includes(",") || value.includes('"') || value.includes("\n")) {
-    return `"${value.replace(/"/g, '""')}"`;
+  const needsTextPrefix =
+    /^\s*[=+\-@＝＋－＠]/.test(value) || /^[\t\r\n]/.test(value);
+  const text = needsTextPrefix ? `\t${value}` : value;
+
+  if (needsTextPrefix || /[",\r\n]/.test(text)) {
+    return `"${text.replace(/"/g, '""')}"`;
   }
-  return value;
+  return text;
 };
 
 /** Download the remediation report packages as an RFC 4180 CSV file. */
