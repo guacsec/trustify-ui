@@ -41,10 +41,9 @@ function renderAdvisory(documentId: string, description: string | null) {
 
 describe("Advisory details header", () => {
   it("shows the matching CVE description beneath its name", () => {
-    const heading = renderAdvisory(cve, "Description of this CVE.");
-    expect(heading.nextElementSibling).toHaveTextContent(
-      "Description of this CVE.",
-    );
+    const description = "Description of this CVE.";
+    const heading = renderAdvisory(cve, description);
+    expect(heading.nextElementSibling?.textContent).toBe(description);
   });
 
   /** Do not substitute another CVE's description or show an empty placeholder. */
