@@ -106,7 +106,10 @@ QUALITY SCORE: X/10
   - File location: `e2e/tests/ui/features/[domain]/auto-generated.step.ts`
 - Remind user to:
   - Move auto-generated steps to appropriate files
-  - Add commit message: `Assisted-by: Playwright Orchestrator`
+  - For AI-assisted changes, follow the
+    [commit-message conventions](../../CONVENTIONS.md#commit-messages), naming the
+    actual harness and model. Human-only changes require no `Assisted-by` trailer;
+    running Playwright tests alone does not count as AI assistance.
 - **STOP** - Exit loop
 
 **IF VERDICT = "NEEDS_REVISION"**:
@@ -314,7 +317,9 @@ File: e2e/tests/ui/features/@advisory-explorer/auto-generated.step.ts
 
 NEXT STEPS:
 1. Move auto-generated steps to appropriate .step.ts files
-2. Commit with: "Assisted-by: Playwright Orchestrator"
+2. Commit the reviewed changes.
+   If AI assisted them, follow CONVENTIONS.md#commit-messages (actual harness and model).
+   Human-only changes require no Assisted-by trailer; running tests alone is not AI assistance.
 3. Run full test suite to ensure no regressions
 ═══════════════════════════════════════════════════════
 ```
