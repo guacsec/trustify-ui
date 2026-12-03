@@ -1,6 +1,14 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import {
   type MockedFunction,
+  afterEach,
   beforeEach,
   describe,
   expect,
@@ -13,7 +21,10 @@ import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import { RemediationReport } from "./remediation-report";
 import { downloadCsv } from "./csv-export";
 import { useFetchRemediationReport } from "@app/queries/recommendations";
-import type { RecommendReportResponse } from "@app/client";
+import type {
+  RecommendReportPackage,
+  RecommendReportResponse,
+} from "@app/client";
 
 vi.mock("./csv-export");
 vi.mock("@app/queries/recommendations", async (importOriginal) => {
@@ -86,7 +97,20 @@ const renderReport = (url = REPORT_URL) => {
   return { router, ...render(<RouterProvider router={router} />) };
 };
 
+/** Locate a package row and its cells within the remediation packages table. */
+const getPackageRow = (name: string | RegExp) => {
+  const table = screen.getByRole("grid", {
+    name: "Packages with remediations",
+  });
+  const row = within(table).getByRole("row", { name });
+  return { row, cells: within(row).getAllByRole("cell") };
+};
+
 describe("RemediationReport", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockedUseFetchRemediationReport.mockReturnValue(makeHookResult());
@@ -182,6 +206,269 @@ describe("RemediationReport", () => {
     expect(screen.getByText("2.17.1")).toBeInTheDocument();
     expect(screen.getByText("1.10")).toBeInTheDocument();
     expect(screen.queryByText("Applied")).not.toBeInTheDocument();
+  });
+
+  /** Verifies decoded versions reach both table columns without mutating PURLs. */
+  it.each([
+    ["1.42.47", "1.42.61"],
+    ["1.42.61", "1.42.47"],
+    ["1.45.26", "1.45.5"],
+    ["1.45.5", "1.45.26"],
+  ])("displays Lightwell versions %s and %s", (current, recommended) => {
+    // Given serialized PURLs with encoded version components.
+    const report: RecommendReportResponse = {
+      ...sampleReport,
+      packages: [
+        {
+          ...sampleReport.packages[0]!,
+          purl: `pkg:pypi/awscli@${current}%2Brhlw.1`,
+          recommended_purl: `pkg:pypi/awscli@${recommended}%2Brhlw.1`,
+        },
+      ],
+    };
+    const originalReport = structuredClone(report);
+    mockedUseFetchRemediationReport.mockReturnValue(makeHookResult({ report }));
+
+    // When rendering the real report table.
+    renderReport();
+
+    // Then only the display versions are decoded, in the appropriate columns.
+    const { row, cells } = getPackageRow(/awscli/);
+    expect(cells[1]).toHaveTextContent(`${current}+rhlw.1`);
+    expect(cells[2]).toHaveTextContent(`${recommended}+rhlw.1`);
+    expect(within(row).queryByText(/%2B/)).not.toBeInTheDocument();
+    expect(within(row).queryByText("Applied")).not.toBeInTheDocument();
+    expect(report).toEqual(originalReport);
+  });
+
+  /** Verifies Applied still depends on raw PURL equality, not decoded versions. */
+  it("preserves Applied behavior for equal and differently encoded PURLs", () => {
+    // Given equal Lightwell identifiers and equivalent but nonidentical PURLs.
+    const report: RecommendReportResponse = {
+      ...sampleReport,
+      packages: [
+        {
+          ...sampleReport.packages[0]!,
+          purl: "pkg:pypi/awscli@1.45.26%2Brhlw.1",
+          recommended_purl: "pkg:pypi/awscli@1.45.26%2Brhlw.1",
+        },
+        {
+          ...sampleReport.packages[0]!,
+          purl: "pkg:generic/other@1.45.26%2Brhlw.1",
+          recommended_purl: "pkg:generic/other@1.45.26+rhlw.1",
+        },
+      ],
+    };
+    const originalReport = structuredClone(report);
+    mockedUseFetchRemediationReport.mockReturnValue(makeHookResult({ report }));
+
+    // When rendering the report.
+    renderReport();
+
+    // Then equal raw identifiers show Applied; decoded equality alone does not.
+    const { cells: appliedCells } = getPackageRow(/awscli/);
+    expect(appliedCells[1]).toHaveTextContent("1.45.26+rhlw.1");
+    expect(appliedCells[2]).toHaveTextContent("Applied");
+    const { cells: otherCells } = getPackageRow(/other/);
+    expect(otherCells[1]).toHaveTextContent("1.45.26+rhlw.1");
+    expect(otherCells[2]).toHaveTextContent("1.45.26+rhlw.1");
+    expect(otherCells[2]).not.toHaveTextContent("Applied");
+    expect(report).toEqual(originalReport);
+  });
+
+  /** Verifies raw recommendation context, not display versions, identifies rows. */
+  it.each<{
+    name: string;
+    changes: Partial<RecommendReportPackage>;
+    order?: number[];
+  }>([
+    {
+      name: "mixed recommendation encodings",
+      changes: { recommended_purl: "pkg:pypi/awscli@1.42.61+rhlw.1" },
+    },
+    {
+      name: "different recommendations with the same version",
+      changes: { recommended_purl: "pkg:pypi/other@1.42.61%2Brhlw.1" },
+    },
+    {
+      name: "different advisory provenance",
+      changes: { advisory_id: "RHSA-2099:0002" },
+    },
+    {
+      name: "different SBOM IDs with the same display name",
+      changes: { found_in: ["sbom-id-2"] },
+    },
+    {
+      name: "different vulnerability groups",
+      changes: { vulnerabilities: ["CVE-2099-0002"] },
+    },
+    { name: "identical serialized payloads", changes: {}, order: [0, 1] },
+  ])(
+    "assigns distinct row identities for $name",
+    async ({ changes, order = [1, 0] }) => {
+      // Given rows that share a current PURL and displayed recommendation.
+      const pkg: RecommendReportPackage = {
+        purl: "pkg:pypi/awscli@1.42.47%2Brhlw.1",
+        recommended_purl: "pkg:pypi/awscli@1.42.61%2Brhlw.1",
+        advisory_id: "RHSA-2099:0001",
+        found_in: ["sbom-id-1"],
+        vulnerabilities: ["CVE-2099-0001"],
+      };
+      const report: RecommendReportResponse = {
+        ...sampleReport,
+        sboms: [
+          sampleReport.sboms[0]!,
+          { ...sampleReport.sboms[0]!, id: "sbom-id-2" },
+        ],
+        packages: [pkg, { ...pkg, ...changes }],
+      };
+      const originalReport = structuredClone(report);
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
+      mockedUseFetchRemediationReport.mockReturnValue(
+        makeHookResult({ report }),
+      );
+
+      // When rendering the real table and its identity-based controls.
+      const { router } = renderReport();
+
+      // Then both rows retain decoded values and distinct, nonempty identities.
+      const table = screen.getByRole("grid", {
+        name: "Packages with remediations",
+      });
+      const rows = within(table).getAllByRole("row", { name: /awscli/ });
+      const ids = rows.map((row) => row.id);
+      expect(rows).toHaveLength(2);
+      expect(new Set(ids).size).toBe(2);
+      for (const row of rows) {
+        expect(row.id).not.toBe("");
+        const cells = within(row).getAllByRole("cell");
+        expect(cells[0]).toHaveTextContent("awscli");
+        expect(cells[1]).toHaveTextContent("1.42.47+rhlw.1");
+        expect(cells[2]).toHaveTextContent("1.42.61+rhlw.1");
+        expect(cells[4]).toHaveTextContent("my-sbom.json");
+      }
+      expect(within(rows[0]!).getByText("CVE-2099-0001")).toBeInTheDocument();
+      expect(
+        within(rows[1]!).getByText(
+          changes.vulnerabilities?.[0] ?? "CVE-2099-0001",
+        ),
+      ).toBeInTheDocument();
+
+      // When the response order changes, distinguishable rows keep their IDs.
+      const refreshedReport = structuredClone(report);
+      refreshedReport.packages.reverse();
+      const originalRefreshedReport = structuredClone(refreshedReport);
+      mockedUseFetchRemediationReport.mockReturnValue(
+        makeHookResult({ report: refreshedReport }),
+      );
+      await act(async () => {
+        await router.navigate(REPORT_URL);
+      });
+      expect(
+        within(table)
+          .getAllByRole("row", { name: /awscli/ })
+          .map((row) => row.id),
+      ).toEqual(order.map((index) => ids[index]));
+      expect(consoleError).not.toHaveBeenCalled();
+      expect(report).toEqual(originalReport);
+      expect(refreshedReport).toEqual(originalRefreshedReport);
+    },
+  );
+
+  /** Verifies row identity survives source ordering and presentation changes. */
+  it("keeps row identities stable across report refreshes and sorting", async () => {
+    // Given distinct rows whose context arrays are intentionally unsorted.
+    const report: RecommendReportResponse = {
+      ...sampleReport,
+      sboms: [
+        sampleReport.sboms[0]!,
+        { ...sampleReport.sboms[0]!, id: "sbom-id-2", name: "other-sbom.json" },
+      ],
+      packages: [
+        {
+          ...sampleReport.packages[0]!,
+          found_in: ["sbom-id-2", "sbom-id-1"],
+          vulnerabilities: ["CVE-2099-0002", "CVE-2099-0001"],
+        },
+        {
+          ...sampleReport.packages[1]!,
+          vulnerabilities: ["CVE-2099-0003"],
+        },
+      ],
+    };
+    const originalReport = structuredClone(report);
+    mockedUseFetchRemediationReport.mockReturnValue(makeHookResult({ report }));
+    const { router } = renderReport();
+    const firstId = getPackageRow(/log4j-core/).row.id;
+    const secondId = getPackageRow(/commons-text/).row.id;
+
+    // When sorting, then refreshing with reordered rows/sets and renamed SBOMs.
+    const table = screen.getByRole("grid", {
+      name: "Packages with remediations",
+    });
+    fireEvent.click(within(table).getByRole("button", { name: "Package" }));
+    expect(getPackageRow(/log4j-core/).row.id).toBe(firstId);
+    expect(getPackageRow(/commons-text/).row.id).toBe(secondId);
+    const refreshedReport: RecommendReportResponse = {
+      ...structuredClone(report),
+      packages: [...report.packages].reverse().map((pkg) => ({
+        ...pkg,
+        found_in: [...pkg.found_in].reverse(),
+        vulnerabilities: [...pkg.vulnerabilities].reverse(),
+      })),
+      sboms: report.sboms.map((sbom) => ({
+        ...sbom,
+        name: "renamed-sbom.json",
+      })),
+    };
+    const originalRefreshedReport = structuredClone(refreshedReport);
+    mockedUseFetchRemediationReport.mockReturnValue(
+      makeHookResult({ report: refreshedReport }),
+    );
+    await act(async () => {
+      await router.navigate(REPORT_URL);
+    });
+
+    // Then identity stays with the same raw row, not its position or labels.
+    const firstRow = getPackageRow(/log4j-core/).row;
+    expect(firstRow).toHaveTextContent("renamed-sbom.json");
+    expect(firstRow.id).toBe(firstId);
+    expect(getPackageRow(/commons-text/).row.id).toBe(secondId);
+    expect(report).toEqual(originalReport);
+    expect(refreshedReport).toEqual(originalRefreshedReport);
+  });
+
+  /** Verifies malformed version escapes neither prevent rendering nor log errors. */
+  it("renders safe empty versions without logging malformed percent escapes", () => {
+    // Given invalid percent escapes in both version fields.
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    mockedUseFetchRemediationReport.mockReturnValue(
+      makeHookResult({
+        report: {
+          ...sampleReport,
+          packages: [
+            {
+              ...sampleReport.packages[0]!,
+              purl: "pkg:pypi/awscli@1.0%ZZ",
+              recommended_purl: "pkg:pypi/awscli@2.0%",
+            },
+          ],
+        },
+      }),
+    );
+
+    // When rendering the report.
+    renderReport();
+
+    // Then the package still renders with safe empty version cells.
+    const { cells } = getPackageRow(/awscli/);
+    expect(cells[1]).toBeEmptyDOMElement();
+    expect(cells[2]).toHaveTextContent(/^$/);
+    expect(consoleError).not.toHaveBeenCalled();
   });
 
   /** Verifies that all packages from the API response appear in the table (no hidden rows). */
