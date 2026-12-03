@@ -4,19 +4,76 @@ import type { Locator, Page } from "@playwright/test";
 import { test } from "../../fixtures";
 import { expect } from "../../assertions";
 import { Pagination } from "../../pages/Pagination";
-import { Toolbar } from "../../pages/Toolbar";
 
 const VALID_POLICY_VALUES = ["Compliant", "Warning", "Non-compliant"];
 
-async function verifyAlgorithmLinkedPage(
+// Shared between the "opens detail card" and "is visible with name" steps within a test run.
+
+let lastClickedItemName: string | null = null;
+
+// --- Detail-card helpers (reused across all drawer step definitions) ---
+
+const getDetailDrawer = (page: Page) =>
+  page.locator('[aria-label="page-drawer-content"]');
+
+async function openFirstDetailCard(
+  page: Page,
+  tabName: RegExp,
+  dataLabel: string,
+  errorMessage: string,
+): Promise<void> {
+  const table = page
+    .getByRole("tabpanel", { name: tabName })
+    .locator('table[aria-label="crypto-table"]');
+
+  await expect(table.locator("tbody tr").first()).toBeVisible({
+    timeout: 15000,
+  });
+
+  const rows = await table.locator("tbody tr").all();
+  if (rows.length === 0) {
+    throw new Error(errorMessage);
+  }
+
+  const nameButton = rows[0].locator(`td[data-label="${dataLabel}"] button`);
+  lastClickedItemName = ((await nameButton.textContent()) ?? "").trim();
+  await nameButton.click();
+}
+
+// Chromium does not expose the ARIA "term" role for <dt> elements inside
+// dl > div > dt (PatternFly's grouped DescriptionList layout), so getByRole("term")
+// returns nothing. Use a plain DOM locator instead.
+const getDrawerTerm = (drawer: Locator, termName: string) =>
+  drawer.locator("dt").filter({ hasText: new RegExp(`^\\s*${termName}\\s*$`) });
+
+const getDrawerTermValue = async (
+  drawer: Locator,
+  termName: string,
+): Promise<string> =>
+  (
+    (await getDrawerTerm(drawer, termName)
+      .locator("xpath=following-sibling::dd[1]")
+      .textContent()) ?? ""
+  ).trim();
+
+// Fields that may appear in each conditional detail-card section.
+// Used by the "shows at least one field when present" step.
+const CONDITIONAL_SECTION_FIELDS: Record<string, string[]> = {
+  Environment: ["Execution", "Platform", "Certification"],
+  "Security levels": ["Classical", "NIST quantum level"],
+};
+
+async function verifyLinkedPage(
   page: Page,
   {
+    tabName,
     column,
     urlPattern,
     tableAriaLabel,
     paginationId,
     noDataMessage,
   }: {
+    tabName: RegExp;
     column: string;
     urlPattern: RegExp;
     tableAriaLabel: string;
@@ -25,7 +82,7 @@ async function verifyAlgorithmLinkedPage(
   },
 ) {
   const algoTable = page
-    .getByRole("tabpanel", { name: /^Algorithms/ })
+    .getByRole("tabpanel", { name: tabName })
     .locator('table[aria-label="crypto-table"]');
 
   await expect(algoTable.getByRole("row").nth(1)).toBeVisible();
@@ -137,14 +194,70 @@ Then("the KPI card {string} is visible", async ({ page }, label: string) => {
 });
 
 Then(
-  "the Algorithms table has column {string}",
-  async ({ page }, column: string) => {
+  "the {string} table has column {string}",
+  async ({ page }, tabName: string, column: string) => {
     const table = page
-      .getByRole("tabpanel", { name: /^Algorithms/ })
+      .getByRole("tabpanel", { name: new RegExp(`^${tabName}`) })
       .locator('table[aria-label="crypto-table"]');
     await expect(
       table.getByRole("columnheader", { name: column, exact: true }),
     ).toBeVisible();
+  },
+);
+
+Then(
+  "the first row of the Keys table has each column populated correctly",
+  async ({ page }) => {
+    const table = page
+      .getByRole("tabpanel", { name: /^Keys/ })
+      .locator('table[aria-label="crypto-table"]');
+
+    await expect(table.locator("tbody tr").first()).toBeVisible({
+      timeout: 15000,
+    });
+
+    const rows = await table.locator("tbody tr").all();
+    if (rows.length === 0) {
+      throw new Error(
+        "The Keys table contains no rows. Check if test data have been ingested.",
+      );
+    }
+
+    const firstRow = rows[0];
+
+    const getText = async (label: string) =>
+      (
+        (await firstRow.locator(`td[data-label="${label}"]`).textContent()) ??
+        ""
+      ).trim();
+
+    const name = await getText("Name");
+    if (typeof name !== "string" || name === "") {
+      throw new Error(
+        `Expected "Name" column to contain a non-empty string, got: "${name}"`,
+      );
+    }
+
+    const type = await getText("Type");
+    if (typeof type !== "string" || type === "") {
+      throw new Error(
+        `Expected "Type" column to contain a non-empty string, got: "${type}"`,
+      );
+    }
+
+    const occurrencesText = await getText("Occurrences");
+    if (!/^\d[\d,]*$/.test(occurrencesText)) {
+      throw new Error(
+        `Expected "Occurrences" column to contain a number, got: "${occurrencesText}"`,
+      );
+    }
+
+    const sbomsText = await getText("SBOMs");
+    if (!/^\d[\d,]*$/.test(sbomsText)) {
+      throw new Error(
+        `Expected "SBOMs" column to contain a number, got: "${sbomsText}"`,
+      );
+    }
   },
 );
 
@@ -198,9 +311,103 @@ Then(
 );
 
 When(
-  "the user sets the Algorithms table page size to {int}",
-  async ({ page }, pageSize: number) => {
-    const tabPanel = page.getByRole("tabpanel", { name: /^Algorithms/ });
+  "the user opens the detail card of the first algorithm in the Algorithms table",
+  async ({ page }) => {
+    await openFirstDetailCard(
+      page,
+      /^Algorithms/,
+      "Algorithm name",
+      "No algorithms present in the Algorithms tab. Check that the test data has been ingested.",
+    );
+  },
+);
+
+When(
+  "the user opens the detail card of the first key in the Keys table",
+  async ({ page }) => {
+    await openFirstDetailCard(
+      page,
+      /^Keys/,
+      "Name",
+      "No keys present in the Keys tab. Check that the test data has been ingested.",
+    );
+  },
+);
+
+Then(
+  "the detail card is visible with the item's name as heading",
+  async ({ page }) => {
+    const drawer = getDetailDrawer(page);
+    await expect(drawer).toBeVisible();
+    if (lastClickedItemName) {
+      await expect(
+        drawer.getByRole("heading", {
+          name: lastClickedItemName,
+          exact: true,
+        }),
+      ).toBeVisible();
+    }
+  },
+);
+
+Then(
+  "the detail card has a {string} section",
+  async ({ page }, sectionName: string) => {
+    await expect(
+      getDetailDrawer(page).getByText(sectionName, { exact: true }),
+    ).toBeVisible();
+  },
+);
+
+Then(
+  "the detail card {string} section has a non-empty {string} field",
+  async ({ page }, _sectionName: string, fieldName: string) => {
+    const drawer = getDetailDrawer(page);
+    await expect(getDrawerTerm(drawer, fieldName)).toBeVisible();
+    expect(await getDrawerTermValue(drawer, fieldName)).not.toBe("");
+  },
+);
+
+Then(
+  "the detail card {string} section has a valid policy in the {string} field",
+  async ({ page }, _sectionName: string, fieldName: string) => {
+    const drawer = getDetailDrawer(page);
+    await expect(getDrawerTerm(drawer, fieldName)).toBeVisible();
+    expect(VALID_POLICY_VALUES).toContain(
+      await getDrawerTermValue(drawer, fieldName),
+    );
+  },
+);
+
+Then(
+  "the detail card {string} section shows at least one field when present",
+  async ({ page }, sectionName: string) => {
+    const drawer = getDetailDrawer(page);
+    if (!(await drawer.getByText(sectionName, { exact: true }).isVisible())) {
+      return; // Section is not rendered for this item — that is valid.
+    }
+    const fields = CONDITIONAL_SECTION_FIELDS[sectionName];
+    if (!fields) {
+      throw new Error(
+        `No fields configured for section "${sectionName}". Add it to CONDITIONAL_SECTION_FIELDS.`,
+      );
+    }
+    const visibilities = await Promise.all(
+      fields.map((t) => getDrawerTerm(drawer, t).isVisible()),
+    );
+    expect(
+      visibilities.some(Boolean),
+      `"${sectionName}" section must show at least one of: ${fields.join(", ")}`,
+    ).toBe(true);
+  },
+);
+
+When(
+  "the user sets the {string} table page size to {int}",
+  async ({ page }, tabName: string, pageSize: number) => {
+    const tabPanel = page.getByRole("tabpanel", {
+      name: new RegExp(`^${tabName}`),
+    });
     const pagination = await Pagination.fromLocator(
       page,
       tabPanel.locator("#crypto-table-pagination-top"),
@@ -210,21 +417,25 @@ When(
 );
 
 Then(
-  "the Algorithms table shows exactly {int} rows",
-  async ({ page }, expectedRows: number) => {
+  "the {string} table shows exactly {int} rows",
+  async ({ page }, tabName: string, expectedRows: number) => {
     const table = page
-      .getByRole("tabpanel", { name: /^Algorithms/ })
+      .getByRole("tabpanel", { name: new RegExp(`^${tabName}`) })
       .locator('table[aria-label="crypto-table"]');
+    // Count tbodies that contain at least one data cell (td[data-label]), which
+    // excludes the single no-data / loading / error tbody that uses a colspan td.
     await expect
-      .poll(() => table.locator('td[data-label="Algorithm name"]').count())
+      .poll(() => table.locator("tbody:has(td[data-label])").count())
       .toBe(expectedRows);
   },
 );
 
 When(
-  "the user navigates to the next page of the Algorithms table",
-  async ({ page }) => {
-    const tabPanel = page.getByRole("tabpanel", { name: /^Algorithms/ });
+  "the user navigates to the next page of the {string} table",
+  async ({ page }, tabName: string) => {
+    const tabPanel = page.getByRole("tabpanel", {
+      name: new RegExp(`^${tabName}`),
+    });
     const pagination = await Pagination.fromLocator(
       page,
       tabPanel.locator("#crypto-table-pagination-top"),
@@ -234,20 +445,20 @@ When(
 );
 
 When(
-  "the user sorts the Algorithms table by {string}",
-  async ({ page }, columnName: string) => {
+  "the user sorts the {string} table by {string}",
+  async ({ page }, tabName: string, columnName: string) => {
     const table = page
-      .getByRole("tabpanel", { name: /^Algorithms/ })
+      .getByRole("tabpanel", { name: new RegExp(`^${tabName}`) })
       .locator('table[aria-label="crypto-table"]');
     await table.getByRole("button", { name: columnName, exact: true }).click();
   },
 );
 
 Then(
-  "the Algorithms table is sorted {string} by {string}",
-  async ({ page }, order: string, columnName: string) => {
+  "the {string} table is sorted {string} by {string}",
+  async ({ page }, tabName: string, order: string, columnName: string) => {
     const table = page
-      .getByRole("tabpanel", { name: /^Algorithms/ })
+      .getByRole("tabpanel", { name: new RegExp(`^${tabName}`) })
       .locator('table[aria-label="crypto-table"]');
     await expect(
       table.getByRole("columnheader", { name: columnName, exact: true }),
@@ -256,31 +467,49 @@ Then(
 );
 
 When(
-  "the user filters the Algorithms table using the {string} filter with value {string}",
-  async ({ page }, filterCategory: string, filterValue: string) => {
-    const tabPanel = page.getByRole("tabpanel", { name: /^Algorithms/ });
-    const toolbar = await Toolbar.fromLocator(
-      page,
-      tabPanel.locator('[aria-label="crypto-toolbar"]'),
-      { Filter: "string", Primitive: "string", Usage: "string" },
+  "the user filters the {string} table using the {string} filter with value {string}",
+  async (
+    { page },
+    tabName: string,
+    filterCategory: string,
+    filterValue: string,
+  ) => {
+    const tabPanel = page.getByRole("tabpanel", {
+      name: new RegExp(`^${tabName}`),
+    });
+    const toolbarEl = tabPanel.locator('[aria-label="crypto-toolbar"]');
+    await expect(toolbarEl).toBeVisible();
+
+    // Toolbars with multiple filter categories render a category dropdown toggle.
+    // Single-category toolbars (e.g. Keys) skip the toggle and render the input inline.
+    const categoryToggle = toolbarEl.locator(
+      ".pf-m-toggle-group button.pf-v6-c-menu-toggle",
     );
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await toolbar.applyFilter({ [filterCategory]: filterValue } as any);
+    if (await categoryToggle.isVisible({ timeout: 2000 })) {
+      await categoryToggle.click();
+      await page.getByRole("menuitem", { name: filterCategory }).click();
+    }
+
+    await toolbarEl.getByRole("textbox").fill(filterValue);
+    await page.keyboard.press("Enter");
   },
 );
 
-Then("the Algorithms table shows at least one result", async ({ page }) => {
-  const table = page
-    .getByRole("tabpanel", { name: /^Algorithms/ })
-    .locator('table[aria-label="crypto-table"]');
-  await expect(table.locator("tbody tr").first()).toBeVisible();
-});
+Then(
+  "the {string} table shows at least one result",
+  async ({ page }, tabName: string) => {
+    const table = page
+      .getByRole("tabpanel", { name: new RegExp(`^${tabName}`) })
+      .locator('table[aria-label="crypto-table"]');
+    await expect(table.locator("tbody tr").first()).toBeVisible();
+  },
+);
 
 Then(
-  "the Algorithms table has a result with {string} in the {string} column",
-  async ({ page }, value: string, column: string) => {
+  "the {string} table has a result with {string} in the {string} column",
+  async ({ page }, tabName: string, value: string, column: string) => {
     const table = page
-      .getByRole("tabpanel", { name: /^Algorithms/ })
+      .getByRole("tabpanel", { name: new RegExp(`^${tabName}`) })
       .locator('table[aria-label="crypto-table"]');
     await expect(
       table.locator(`td[data-label="${column}"]`, { hasText: value }).first(),
@@ -291,7 +520,8 @@ Then(
 Then(
   "clicking the packages count for an algorithm with related packages opens the Packages page with the correct number of packages",
   async ({ page }) => {
-    await verifyAlgorithmLinkedPage(page, {
+    await verifyLinkedPage(page, {
+      tabName: /^Algorithms/,
       column: "Packages",
       urlPattern: /\/packages/,
       tableAriaLabel: "Package table",
@@ -303,35 +533,24 @@ Then(
 );
 
 Then(
-  "clicking the SBOMs count for an algorithm with related SBOMs opens the SBOMs page with the correct number of SBOMs",
-  async ({ page }) => {
-    await verifyAlgorithmLinkedPage(page, {
+  "clicking the SBOMs count in the {string} table opens the SBOMs page with the correct number of SBOMs",
+  async ({ page }, tabName: string) => {
+    await verifyLinkedPage(page, {
+      tabName: new RegExp(`^${tabName}`),
       column: "SBOMs",
       urlPattern: /\/sboms/,
       tableAriaLabel: "sbom-table",
       paginationId: "sbom-table-pagination-bottom",
-      noDataMessage:
-        "No algorithms with related SBOMs are available. This might be a test data issue.",
+      noDataMessage: `No ${tabName.toLowerCase()} entries with related SBOMs are available. This might be a test data issue.`,
     });
   },
 );
 
 Then(
-  "there are no duplicate rows in the Algorithms table",
-  async ({ page }) => {
-    const COLUMNS = [
-      "Algorithm name",
-      "Primitive",
-      "Occurrences",
-      "Policy",
-      "Recommendation",
-      "Usage",
-      "Packages",
-      "SBOMs",
-    ];
-
+  "there are no duplicate rows in the {string} table",
+  async ({ page }, tabName: string) => {
     const table = page
-      .getByRole("tabpanel", { name: /^Algorithms/ })
+      .getByRole("tabpanel", { name: new RegExp(`^${tabName}`) })
       .locator('table[aria-label="crypto-table"]');
 
     const rows = await table.locator("tbody tr").all();
@@ -340,10 +559,19 @@ Then(
       return;
     }
 
+    // Derive column list from the first row's data-label attributes so this
+    // step works for any tab without hardcoding column names.
+    const firstRowCells = await rows[0].locator("td[data-label]").all();
+    const columns = (
+      await Promise.all(
+        firstRowCells.map((cell) => cell.getAttribute("data-label")),
+      )
+    ).filter((l): l is string => l !== null);
+
     const rowData: string[][] = await Promise.all(
       rows.map(async (row) =>
         Promise.all(
-          COLUMNS.map(async (col) =>
+          columns.map(async (col) =>
             (
               (await row.locator(`td[data-label="${col}"]`).textContent()) ?? ""
             ).trim(),
@@ -355,7 +583,7 @@ Then(
     for (let i = 0; i < rowData.length - 1; i++) {
       const current = rowData[i];
       const next = rowData[i + 1];
-      const isDuplicate = COLUMNS.every((_, j) => current[j] === next[j]);
+      const isDuplicate = columns.every((_, j) => current[j] === next[j]);
       expect(
         isDuplicate,
         `Row ${i + 1} and row ${i + 2} are identical: ${JSON.stringify(current)}`,
