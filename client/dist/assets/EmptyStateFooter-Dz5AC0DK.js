@@ -1,0 +1,1 @@
+import{E as e,a as t,w as n}from"./Bullseye-BRH_r0Oi.js";import{t as r}from"./react-B4p65Dyh.js";var i=r(),a=r=>{var{children:a,className:o}=r,s=e(r,[`children`,`className`]);return(0,i.jsx)(`div`,Object.assign({className:n(t.emptyStateFooter,o)},s,{children:a}))};a.displayName=`EmptyStateFooter`;export{a as t};
