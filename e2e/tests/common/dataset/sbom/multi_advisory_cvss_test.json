@@ -4,6 +4,7 @@
   "dataLicense": "CC0-1.0",
   "name": "multi-advisory-cvss-test",
   "documentNamespace": "https://test.example.com/sbom/multi-advisory-cvss-test",
+  "comment": "Synthetic multi-source CVSS fixture: RHSA-2022:9073 and RHSA-2025:23062 apply to the EL8 RPMs; RHSA-2024:1576 applies to the EL9 Ruby RPM.",
   "creationInfo": {
     "created": "2026-05-29T12:00:00Z",
     "creators": ["Tool: test-sbom-generator"],
@@ -42,7 +43,7 @@
     {
       "SPDXID": "SPDXRef-25bccc80-e1b3-4a63-b1ef-6e01677f0034",
       "name": "nodejs-nodemon",
-      "versionInfo": "2.0.3-6.el9",
+      "versionInfo": "2.0.3-6.el8",
       "downloadLocation": "https://access.redhat.com/downloads",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -52,7 +53,7 @@
       "externalRefs": [
         {
           "referenceCategory": "PACKAGE_MANAGER",
-          "referenceLocator": "pkg:rpm/redhat/nodejs-nodemon@2.0.3-6.el9?arch=noarch",
+          "referenceLocator": "pkg:rpm/redhat/nodejs-nodemon@2.0.3-6.el8?arch=noarch",
           "referenceType": "purl"
         }
       ]
@@ -89,6 +90,24 @@
         {
           "referenceCategory": "PACKAGE_MANAGER",
           "referenceLocator": "pkg:rpm/redhat/ruby@3.0.3-159.el9?arch=src",
+          "referenceType": "purl"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-36babd39-78be-4ead-95bd-8763f669f8b6",
+      "name": "ruby",
+      "versionInfo": "3.3.9-1.el8",
+      "downloadLocation": "https://access.redhat.com/downloads",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "supplier": "Organization: Red Hat",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE_MANAGER",
+          "referenceLocator": "pkg:rpm/redhat/ruby@3.3.9-1.el8?arch=src",
           "referenceType": "purl"
         }
       ]
@@ -155,6 +174,11 @@
       "spdxElementId": "SPDXRef-2e71ba01-c951-43a2-a80e-cf8b13c121ce",
       "relationshipType": "CONTAINS",
       "relatedSpdxElement": "SPDXRef-ef7a189e-1c56-4003-8635-652847c4110a"
+    },
+    {
+      "spdxElementId": "SPDXRef-2e71ba01-c951-43a2-a80e-cf8b13c121ce",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-36babd39-78be-4ead-95bd-8763f669f8b6"
     },
     {
       "spdxElementId": "SPDXRef-2e71ba01-c951-43a2-a80e-cf8b13c121ce",
