@@ -48,9 +48,9 @@
   "overrides": {
     "react": "$react",
     "react-dom": "$react-dom",
-    "@playwright/test": "1.60.0",
-    "playwright": "1.60.0",
-    "playwright-core": "1.60.0",
+    "@playwright/test": "1.65.2",
+    "playwright": "1.65.2",
+    "playwright-core": "1.65.2",
     "js-yaml": ">=5.0.0",
     "braces": ">=3.0.3",
     "minimatch": "^11.0.8",
