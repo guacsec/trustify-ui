@@ -56,7 +56,11 @@ mode: 'agent'
    - Stability recommendations
    - Remind to move auto-generated steps to appropriate files
 10. **Commit**: 
-   - Prompt the user to add commit message `Assisted-by: <name of code assistant>` by the successful addition and execution of the scenario
+    - Remind the user to commit the reviewed changes. For AI-assisted changes,
+      follow the [commit-message conventions](../../CONVENTIONS.md#commit-messages),
+      naming the actual harness and model. Human-only changes require no
+      `Assisted-by` trailer; running Playwright tests alone does not count as AI
+      assistance.
 
 ## Requirements
 - TypeScript + Playwright Test framework

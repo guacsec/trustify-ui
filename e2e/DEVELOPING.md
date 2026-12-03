@@ -225,4 +225,7 @@ The [Playwright MCP](https://github.com/microsoft/playwright-mcp) server can be 
 6. Review the Agent prompts before accepting to execute commands
 7. Review the steps and step definitions added under `auto-generated.step.ts` located under relevant feature file directory
 8. Move the auto generated steps to relevant step definition files
-9. Make sure to commit the changes with commit message `Assisted-by: <name of code assistant>`
+9. Commit the reviewed changes. If AI assisted the changes, follow the
+   [commit-message conventions](../CONVENTIONS.md#commit-messages), naming the
+   actual harness and model. Human-only changes require no `Assisted-by` trailer;
+   running Playwright tests alone does not count as AI assistance.
