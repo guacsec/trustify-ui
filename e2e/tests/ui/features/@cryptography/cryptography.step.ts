@@ -1,4 +1,5 @@
 import { createBdd } from "playwright-bdd";
+import type { Locator, Page } from "@playwright/test";
 
 import { test } from "../../fixtures";
 import { expect } from "../../assertions";
@@ -6,6 +7,81 @@ import { Pagination } from "../../pages/Pagination";
 import { Toolbar } from "../../pages/Toolbar";
 
 const VALID_POLICY_VALUES = ["Compliant", "Warning", "Non-compliant"];
+
+async function verifyAlgorithmLinkedPage(
+  page: Page,
+  {
+    column,
+    urlPattern,
+    tableAriaLabel,
+    paginationId,
+    noDataMessage,
+  }: {
+    column: string;
+    urlPattern: RegExp;
+    tableAriaLabel: string;
+    paginationId: string;
+    noDataMessage: string;
+  },
+) {
+  const algoTable = page
+    .getByRole("tabpanel", { name: /^Algorithms/ })
+    .locator('table[aria-label="crypto-table"]');
+
+  await expect(algoTable.getByRole("row").nth(1)).toBeVisible();
+
+  const rows = await algoTable.locator("tbody tr").all();
+
+  let expectedCount: number | null = null;
+  let link: Locator | null = null;
+
+  for (const row of rows) {
+    const cell = row.locator(`td[data-label="${column}"]`);
+    const text = ((await cell.textContent()) ?? "").trim();
+    const count = parseInt(text, 10);
+    if (!isNaN(count) && count > 0) {
+      expectedCount = count;
+      link = cell.getByRole("link");
+      break;
+    }
+  }
+
+  if (link === null || expectedCount === null) {
+    throw new Error(noDataMessage);
+  }
+
+  await link.click();
+  await expect(page).toHaveURL(urlPattern);
+
+  const linkedTable = page.locator(`table[aria-label="${tableAriaLabel}"]`);
+
+  // Check for an error state early so a clear message surfaces before the poll times out.
+  await expect(
+    linkedTable.locator('tbody[aria-label="Table error"]'),
+    `The ${column} table is showing an error instead of data`,
+  ).not.toBeVisible({ timeout: 15000 });
+
+  // Poll the pagination until it shows the expected item count. Polling avoids
+  // races between fast-loading pages (no visible loading state) and slow-loading
+  // pages (pagination briefly shows 0 while the fetch is in flight).
+  // PF Pagination renders total as "1 - X of N items"; the regex extracts N.
+  await expect
+    .poll(
+      async () => {
+        const text = await page
+          .locator(`#${paginationId}`)
+          .textContent()
+          .catch(() => null);
+        const match = text?.match(/of\s+([\d,]+)/);
+        return match ? parseInt(match[1].replace(/,/g, ""), 10) : null;
+      },
+      {
+        timeout: 15000,
+        message: `Expected ${column} page to show ${expectedCount} items`,
+      },
+    )
+    .toBe(expectedCount);
+}
 
 export const { Given, When, Then } = createBdd(test);
 
@@ -209,5 +285,81 @@ Then(
     await expect(
       table.locator(`td[data-label="${column}"]`, { hasText: value }).first(),
     ).toBeVisible();
+  },
+);
+
+Then(
+  "clicking the packages count for an algorithm with related packages opens the Packages page with the correct number of packages",
+  async ({ page }) => {
+    await verifyAlgorithmLinkedPage(page, {
+      column: "Packages",
+      urlPattern: /\/packages/,
+      tableAriaLabel: "Package table",
+      paginationId: "package-table-pagination-bottom",
+      noDataMessage:
+        "No algorithms with related packages are available. This might be a test data issue.",
+    });
+  },
+);
+
+Then(
+  "clicking the SBOMs count for an algorithm with related SBOMs opens the SBOMs page with the correct number of SBOMs",
+  async ({ page }) => {
+    await verifyAlgorithmLinkedPage(page, {
+      column: "SBOMs",
+      urlPattern: /\/sboms/,
+      tableAriaLabel: "sbom-table",
+      paginationId: "sbom-table-pagination-bottom",
+      noDataMessage:
+        "No algorithms with related SBOMs are available. This might be a test data issue.",
+    });
+  },
+);
+
+Then(
+  "there are no duplicate rows in the Algorithms table",
+  async ({ page }) => {
+    const COLUMNS = [
+      "Algorithm name",
+      "Primitive",
+      "Occurrences",
+      "Policy",
+      "Recommendation",
+      "Usage",
+      "Packages",
+      "SBOMs",
+    ];
+
+    const table = page
+      .getByRole("tabpanel", { name: /^Algorithms/ })
+      .locator('table[aria-label="crypto-table"]');
+
+    const rows = await table.locator("tbody tr").all();
+
+    if (rows.length < 2) {
+      return;
+    }
+
+    const rowData: string[][] = await Promise.all(
+      rows.map(async (row) =>
+        Promise.all(
+          COLUMNS.map(async (col) =>
+            (
+              (await row.locator(`td[data-label="${col}"]`).textContent()) ?? ""
+            ).trim(),
+          ),
+        ),
+      ),
+    );
+
+    for (let i = 0; i < rowData.length - 1; i++) {
+      const current = rowData[i];
+      const next = rowData[i + 1];
+      const isDuplicate = COLUMNS.every((_, j) => current[j] === next[j]);
+      expect(
+        isDuplicate,
+        `Row ${i + 1} and row ${i + 2} are identical: ${JSON.stringify(current)}`,
+      ).toBe(false);
+    }
   },
 );

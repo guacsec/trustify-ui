@@ -30,6 +30,24 @@ Feature: Cryptography Page
     And the Algorithms tab count matches the KPI total
     And the first row of the Algorithms table has each column populated correctly
 
+  ## Related Packages
+  Scenario: Display packages related to an algorithm
+    When User navigates to "Cryptography" page
+    And User clicks on "Algorithms" tab
+    Then clicking the packages count for an algorithm with related packages opens the Packages page with the correct number of packages
+
+  # Related SBOMs
+  Scenario: Display SBOMs related to an algorithm
+    When User navigates to "Cryptography" page
+    And User clicks on "Algorithms" tab
+    Then clicking the SBOMs count for an algorithm with related SBOMs opens the SBOMs page with the correct number of SBOMs
+
+  ## Duplicates
+  Scenario: Check that there are no duplicate algorithms
+    When User navigates to "Cryptography" page
+    And User clicks on "Algorithms" tab
+    Then there are no duplicate rows in the Algorithms table
+
   ## Sorting
   Scenario: Sort Algorithms table by Algorithm name
     When User navigates to "Cryptography" page
