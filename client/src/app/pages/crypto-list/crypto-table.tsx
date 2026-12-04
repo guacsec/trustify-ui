@@ -48,10 +48,6 @@ const getKeySize = (item: CryptoAlgorithm): string => {
 const getOccurrences = (item: CryptoAlgorithm): number =>
   (algProps(item).occurrences as number) ?? 1;
 
-/** Extracts the packages count from the top-level API field. */
-const getPackagesCount = (item: CryptoAlgorithm): number =>
-  item.packages_count ?? 0;
-
 /** Extracts the SBOMs count from the top-level API field. */
 const getSbomsCount = (item: CryptoAlgorithm): number => item.sboms_count ?? 0;
 
@@ -193,11 +189,15 @@ export const CryptoTable: React.FC<CryptoTableProps> = ({
                           rowIndex,
                         })}
                       >
-                        <Link
-                          to={`/packages?crypto=${encodeURIComponent(item.name)}`}
-                        >
-                          {getPackagesCount(item)}
-                        </Link>
+                        {item.packages_count > 0 ? (
+                          <Link
+                            to={`/packages?crypto=${encodeURIComponent(item.name)}`}
+                          >
+                            {item.packages_count}
+                          </Link>
+                        ) : (
+                          0
+                        )}
                       </Td>
                       <Td
                         width={10}

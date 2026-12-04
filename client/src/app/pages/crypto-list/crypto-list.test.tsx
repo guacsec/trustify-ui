@@ -217,6 +217,27 @@ describe("CryptoList", { timeout: 15_000 }, () => {
     expect(screen.getAllByText("SBOMs").length).toBeGreaterThanOrEqual(1);
   });
 
+  /** Only a non-empty Packages result should offer navigation. */
+  it("links positive package counts and renders zero as plain text", () => {
+    mockAlgorithmResponse = [
+      mockAlgorithms[0]!,
+      { ...mockAlgorithms[1]!, name: "RSA/SHA 256", packages_count: 2 },
+    ];
+    renderComponent();
+
+    const packagesCell = (name: string) =>
+      screen
+        .getByText(name)
+        .closest("tr")!
+        .querySelector<HTMLElement>('[data-label="Packages"]')!;
+    const empty = packagesCell("AES-256-GCM");
+    expect(empty).toHaveTextContent(/^0$/);
+    expect(within(empty).queryByRole("link")).not.toBeInTheDocument();
+    expect(
+      within(packagesCell("RSA/SHA 256")).getByRole("link", { name: "2" }),
+    ).toHaveAttribute("href", "/packages?crypto=RSA%2FSHA%20256");
+  });
+
   /** Verifies that algorithm data rows render with correct compliance badges. */
   it("renders algorithm data with compliance badges", () => {
     renderComponent();
