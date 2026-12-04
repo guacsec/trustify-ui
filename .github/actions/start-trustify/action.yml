@@ -3,17 +3,14 @@ description: Start trustify using docker compose.
 inputs:
   server_image:
     description: image uri for the server (ie. ghcr.io/<namespace>/<image-name>:<tag>)
-    type: string
     required: false
     default: ""
   server_db_image:
     description: image uri for server-postgres (ie. ghcr.io/<namespace>/<image-name>:<tag>)
-    type: string
     required: false
     default: ""
   playwright_version:
     description: version of the playwright image to run
-    type: string
     required: false
     default: ""
 outputs:
