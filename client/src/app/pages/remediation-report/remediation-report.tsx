@@ -65,6 +65,7 @@ import "./remediation-report.css";
 
 /** View model for a package row in the packages-with-remediations table. */
 interface PackageRow {
+  id: string;
   purl: string;
   recommendedPurl: string;
   packageName: string;
@@ -78,17 +79,36 @@ interface PackageRow {
 const toPackageRows = (
   packages: RecommendReportPackage[],
   sbomNameById: Map<string, string>,
-): PackageRow[] =>
-  packages.map((pkg) => ({
-    purl: pkg.purl,
-    recommendedPurl: pkg.recommended_purl,
-    packageName: extractName(pkg.purl),
-    version: extractVersion(pkg.purl),
-    recommendedVersion: extractVersion(pkg.recommended_purl),
-    isApplied: pkg.purl === pkg.recommended_purl,
-    foundInNames: (pkg.found_in ?? []).map((id) => sbomNameById.get(id) ?? id),
-    vulnerabilities: pkg.vulnerabilities ?? [],
-  }));
+): PackageRow[] => {
+  const occurrences = new Map<string, number>();
+
+  return packages.map((pkg) => {
+    const identity = JSON.stringify([
+      pkg.purl,
+      pkg.recommended_purl,
+      pkg.advisory_id ?? null,
+      [...(pkg.found_in ?? [])].sort(),
+      [...(pkg.vulnerabilities ?? [])].sort(),
+    ]);
+    // Backend status is not exposed, so separate even identical serialized rows.
+    const occurrence = occurrences.get(identity) ?? 0;
+    occurrences.set(identity, occurrence + 1);
+
+    return {
+      id: `${identity}-${occurrence}`,
+      purl: pkg.purl,
+      recommendedPurl: pkg.recommended_purl,
+      packageName: extractName(pkg.purl),
+      version: extractVersion(pkg.purl),
+      recommendedVersion: extractVersion(pkg.recommended_purl),
+      isApplied: pkg.purl === pkg.recommended_purl,
+      foundInNames: (pkg.found_in ?? []).map(
+        (id) => sbomNameById.get(id) ?? id,
+      ),
+      vulnerabilities: pkg.vulnerabilities ?? [],
+    };
+  });
+};
 
 /** Remediation report page — renders an impact summary and per-package remediations for selected SBOMs. */
 export const RemediationReport: React.FC = () => {
@@ -123,10 +143,7 @@ export const RemediationReport: React.FC = () => {
     [report, sbomNameById],
   );
 
-  const tableDataWithUiId = useWithUiId(
-    packageRows,
-    (d) => `${d.purl}-${d.recommendedVersion}`,
-  );
+  const tableDataWithUiId = useWithUiId(packageRows, (d) => d.id);
 
   const tableControls = useLocalTableControls({
     tableName: "remediation-packages",
