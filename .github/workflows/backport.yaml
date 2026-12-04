@@ -1,0 +1,81 @@
+name: Backport
+
+on:
+  workflow_run:
+    workflows: [PR Closed]
+    types: [completed]
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  request:
+    if: >
+      (
+        github.event_name == 'workflow_run' &&
+        github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success'
+      ) || (
+        github.event_name == 'issue_comment' &&
+        github.event.issue.pull_request &&
+        startsWith(github.event.comment.body, '/backport')
+      )
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      number: ${{ steps.resolve.outputs.number }}
+      branches: ${{ steps.resolve.outputs.branches }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # workflow_run and issue_comment use trusted default-branch code, not
+          # the original run's head SHA or a PR branch. Never restore PR caches.
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - name: Validate the source PR and target branches
+        id: resolve
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const { resolveBackport } = require('./.github/scripts/backport-request.cjs');
+            const request = await resolveBackport({ github, context });
+            core.setOutput('number', request?.number ?? '');
+            core.setOutput('branches', request?.branches.join(' ') ?? '');
+            if (!request) core.info('No eligible merged-main backport request.');
+
+  backport:
+    needs: request
+    if: needs.request.outputs.number != ''
+    runs-on: ubuntu-latest
+    permissions: {}
+    concurrency:
+      group: backport-${{ github.repository }}-${{ needs.request.outputs.number }}
+      cancel-in-progress: false
+    steps:
+      # This job is the only place that can access the existing bot credential.
+      - name: Get bot token
+        id: bot
+        uses: peter-murray/workflow-application-token-action@dad2b81e50ce3edeb5f3b7ffbd79f731368bd668 # v5
+        with:
+          application_id: ${{ vars.TRUSTIFICATION_BOT_ID }}
+          application_private_key: ${{ secrets.TRUSTIFICATION_BOT_KEY }}
+          revoke_token: true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          token: ${{ steps.bot.outputs.token }}
+          fetch-depth: 0
+      # Only manipulate commits as data. Do not install, build, or run PR code.
+      - name: Create backport pull requests
+        uses: korthout/backport-action@ad272ff24e4a8593bf18a951a154ae6af93b26b8 # v5
+        with:
+          github_token: ${{ steps.bot.outputs.token }}
+          source_pr_number: ${{ needs.request.outputs.number }}
+          target_branches: ${{ needs.request.outputs.branches }}
+          # Do not re-read mutable labels after target validation.
+          label_pattern: ""
+          pull_title: "${pull_title} [Backport ${target_branch}]"

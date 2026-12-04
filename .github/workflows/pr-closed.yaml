@@ -1,34 +1,19 @@
 name: PR Closed
 
 on:
-  pull_request_target:
+  pull_request:
     branches:
       - main
     types:
       - closed
-  issue_comment:
-    types:
-      - created
+
+# This receiver is allowed to run for forks, but is not trusted to authorize
+# backports. The default-branch continuation revalidates everything via the API.
+permissions: {}
 
 jobs:
-  cherry_pick_job:
-    permissions:
-      pull-requests: write
-      contents: write
-    # Only run when pull request is merged
-    # or when a comment starting with `/backport` is created by someone other than the
-    # https://github.com/apps/trustify-ci-bot bot user (user id: 229904336). Note that if you use your
-    # own PAT as `github_token`, that you should replace this id with yours.
-    # To get Github App user id we can do: 'curl -H "Authorization: Bearer token" -s https://api.github.com/users/trustify-ci-bot%5Bbot%5D'
-    if: >
-      (
-        github.event_name == 'pull_request_target' &&
-        github.event.pull_request.merged
-      ) || (
-        github.event_name == 'issue_comment' &&
-        github.event.issue.pull_request &&
-        github.event.comment.user.id != 229904336 &&
-        startsWith(github.event.comment.body, '/backport')
-      )
-    secrets: inherit
-    uses: guacsec/trustify-release-tools/.github/workflows/backport.yaml@main
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      # No checkout, secrets, artifacts, caches, or PR-controlled executable code.
+      - run: echo 'Backport eligibility will be checked by the trusted workflow.'
