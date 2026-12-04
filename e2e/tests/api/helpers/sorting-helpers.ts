@@ -21,20 +21,11 @@ function validateSorting(
 
   // Create sorted copy
   const sorted = [...values].sort((a, b) => {
-    // Handle null values
+    // The API sorts nulls last in both directions.
     if (a === null && b === null) return 0;
-
-    if (order === "ascending") {
-      // Ascending: nulls at end
-      if (a === null) return 1;
-      if (b === null) return -1;
-      return a - b;
-    } else {
-      // Descending: nulls at beginning
-      if (a === null) return -1;
-      if (b === null) return 1;
-      return b - a;
-    }
+    if (a === null) return 1;
+    if (b === null) return -1;
+    return order === "ascending" ? a - b : b - a;
   });
 
   expect(values).toEqual(sorted);
