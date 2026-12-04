@@ -53,6 +53,9 @@ export const AdvisoryDetails: React.FC = () => {
 
   const advisoryId = useRouteParams(PathParam.ADVISORY_ID);
   const { advisory, isFetching, fetchError } = useFetchAdvisoryById(advisoryId);
+  const description = advisory?.vulnerabilities
+    ?.find((vulnerability) => vulnerability.identifier === advisory.document_id)
+    ?.description?.trim();
 
   // Actions Dropdown
   const [isActionsDropdownOpen, setIsActionsDropdownOpen] =
@@ -119,7 +122,9 @@ export const AdvisoryDetails: React.FC = () => {
                   <Content component="h1">
                     {advisory?.document_id ?? advisoryId ?? ""}
                   </Content>
-                  <Content component="p">Advisory detail information</Content>
+                  {description && (
+                    <Content component="p">{description}</Content>
+                  )}
                 </Content>
               </FlexItem>
               <FlexItem>
