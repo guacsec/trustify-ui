@@ -208,17 +208,14 @@ export const useFetchSbomsByPackageId = (
   };
 };
 
-export const useFetchSbomsAdvisory = (
-  sbomId: string,
-  includeResolved = false,
-) => {
+export const useFetchSbomsAdvisory = (sbomId: string) => {
   const { data, isLoading, error } = useQuery({
-    queryKey: [SBOMsQueryKey, sbomId, "advisory", { includeResolved }],
+    queryKey: [SBOMsQueryKey, sbomId, "advisory"],
     queryFn: () => {
       return getSbomAdvisories({
         client,
         path: { id: sbomId },
-        query: { include_resolved: includeResolved || undefined },
+        query: { include_resolved: true },
       });
     },
   });
