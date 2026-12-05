@@ -118,7 +118,9 @@ describe("VulnerabilitiesBySbom remediation column", () => {
   /** Verifies the "Remediations" column header renders in the vulnerabilities table. */
   it("renders the Remediations column header", async () => {
     await renderComponent();
-    expect(screen.getAllByText(/Remediations/).length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole("columnheader", { name: "Remediations" }),
+    ).toBeInTheDocument();
   });
 
   /** Verifies that a CVE row counts packages with recommendations that have Fixed status for the CVE. */
