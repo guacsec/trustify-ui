@@ -229,7 +229,6 @@ export const VulnerabilitiesBySbom: React.FC<VulnerabilitiesBySbomProps> = ({
 
   return (
     <Stack hasGutter>
-      Switch,
       <StackItem>
         <Card>
           <CardBody>
@@ -245,7 +244,6 @@ export const VulnerabilitiesBySbom: React.FC<VulnerabilitiesBySbomProps> = ({
                     }
                   />
                 </GridItem>
-                Switch,
                 <GridItem md={6}>
                   <DescriptionList>
                     <DescriptionListGroup>
@@ -340,8 +338,8 @@ export const VulnerabilitiesBySbom: React.FC<VulnerabilitiesBySbomProps> = ({
               const isReanalysisDisabled =
                 !eiState ||
                 eiState.kind === "not_run" ||
-                (eiState.kind === "finding" && eiState.finding.Switch,
-                variant === "in_progress");
+                (eiState.kind === "finding" &&
+                  eiState.finding.variant === "in_progress");
 
               const rowPurls = Array.from(item.purls.values())
                 .filter((p) => !p.isOrphan)
