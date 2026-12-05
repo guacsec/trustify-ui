@@ -215,6 +215,7 @@ export const useFetchSbomsAdvisory = (sbomId: string) => {
       return getSbomAdvisories({
         client,
         path: { id: sbomId },
+        query: { include_resolved: true },
       });
     },
   });

@@ -1,33 +1,18 @@
 import React from "react";
 import { MemoryRouter } from "react-router-dom";
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 
-import type { PurlSummary } from "@app/client";
+import type { GetSbomAdvisoriesData } from "@app/client";
 
-const makePurlSummary = (purl: string, uuid: string): PurlSummary =>
-  ({ purl, uuid }) as unknown as PurlSummary;
-
-const makePurlEntry = (purl: string, uuid: string) => ({
-  isOrphan: false as const,
-  purlSummary: makePurlSummary(purl, uuid),
-});
-
-const mockVulnerability = {
-  vulnerability: { identifier: "CVE-2024-12345" },
-  vulnerabilityStatus: "affected" as const,
-  advisories: new Map(),
-  purls: new Map([
-    [
-      "purl-key-1",
-      makePurlEntry("pkg:maven/org.apache.log4j/log4j-core@2.14.1", "uuid-1"),
-    ],
-  ]),
-  opinionatedAdvisory: {
-    advisory: null,
-    score: null,
-    extendedSeverity: "none" as const,
-  },
+const affectedPurl = "pkg:maven/org.apache.log4j/log4j-core@2.14.1";
+const affectedStatus = {
+  identifier: "CVE-2024-12345",
+  status: "affected",
+  packages: [{ purl: [{ purl: affectedPurl, uuid: "uuid-1" }] }],
+  fixed_versions: [] as string[],
 };
 
 const mockRecommendationsMap = new Map<
@@ -42,32 +27,14 @@ const mockRecommendationsMap = new Map<
   }[]
 >();
 
-vi.mock("@app/hooks/domain-controls/useVulnerabilitiesOfSbom", () => ({
-  useVulnerabilitiesOfSbom: () => ({
-    data: {
-      vulnerabilities: [mockVulnerability],
-      summary: {
-        vulnerabilityStatus: {
-          affected: { total: 1, severities: {} },
-          not_affected: { total: 0, severities: {} },
-          fixed: { total: 0, severities: {} },
-          under_investigation: { total: 0, severities: {} },
-        },
-      },
-    },
-    advisories: [],
-    isFetching: false,
-    fetchError: null,
-  }),
-  buildVexByPurl: () => new Map(),
+const { mockGetSbomAdvisories } = vi.hoisted(() => ({
+  mockGetSbomAdvisories: vi.fn(),
 }));
 
-vi.mock("@app/queries/sboms", () => ({
-  useFetchSBOMById: () => ({
-    sbom: { name: "test-sbom", described_by: [] },
-    isFetching: false,
-    fetchError: null,
-  }),
+vi.mock("@app/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@app/client")>()),
+  getSbom: () => ({ data: { name: "test-sbom", described_by: [] } }),
+  getSbomAdvisories: mockGetSbomAdvisories,
 }));
 
 vi.mock("@app/queries/recommendations", () => ({
@@ -117,27 +84,46 @@ vi.mock("@app/components/LoadingWrapper", () => ({
 import { VulnerabilitiesBySbom } from "./vulnerabilities-by-sbom";
 
 describe("VulnerabilitiesBySbom remediation column", () => {
-  const renderComponent = () =>
-    render(
-      <MemoryRouter>
-        <VulnerabilitiesBySbom sbomId="test-sbom-id" />
-      </MemoryRouter>,
+  const renderComponent = async (
+    resolvedStatuses: (typeof affectedStatus)[] = [],
+  ) => {
+    mockGetSbomAdvisories.mockImplementation(
+      ({ query }: GetSbomAdvisoriesData) => ({
+        data: [
+          {
+            identifier: "test-advisory",
+            labels: {},
+            status: [
+              affectedStatus,
+              ...(query?.include_resolved ? resolvedStatuses : []),
+            ],
+          },
+        ],
+      }),
     );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <VulnerabilitiesBySbom sbomId="test-sbom-id" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("link", { name: affectedStatus.identifier });
+  };
 
   beforeEach(() => {
     mockRecommendationsMap.clear();
   });
 
   /** Verifies the "Remediations" column header renders in the vulnerabilities table. */
-  it("renders the Remediations column header", () => {
-    renderComponent();
+  it("renders the Remediations column header", async () => {
+    await renderComponent();
     expect(screen.getAllByText(/Remediations/).length).toBeGreaterThan(0);
   });
 
   /** Verifies that a CVE row counts packages with recommendations that have Fixed status for the CVE. */
-  it("renders count of packages with Fixed recommendations for a CVE row", () => {
+  it("renders count of packages with Fixed recommendations for a CVE row", async () => {
     // Given a recommendation with Fixed status for the affected CVE
-    const affectedPurl = "pkg:maven/org.apache.log4j/log4j-core@2.14.1";
     mockRecommendationsMap.set(affectedPurl, [
       {
         package: "pkg:maven/org.apache.log4j/log4j-core@2.17.2",
@@ -148,16 +134,27 @@ describe("VulnerabilitiesBySbom remediation column", () => {
     ]);
 
     // When rendering the vulnerabilities table
-    renderComponent();
+    await renderComponent();
 
     // Then the count shows 1 package with a remediation (singular)
     expect(screen.getByText("1 Remediation")).toBeInTheDocument();
   });
 
+  /** A resolved assertion can supply a fix for an affected CVE/PURL without adding a row. */
+  it("counts an upstream fix found only in a resolved status and displays only affected rows", async () => {
+    await renderComponent([
+      { ...affectedStatus, status: "fixed", fixed_versions: ["2.17.2"] },
+    ]);
+
+    expect(screen.getByText("1 Remediation")).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("link", { name: affectedStatus.identifier }),
+    ).toHaveLength(1);
+  });
+
   /** Verifies that a recommendation with Affected status is not counted in the remediation count. */
-  it("does not count recommendations with Affected status", () => {
+  it("does not count recommendations with Affected status", async () => {
     // Given a recommendation with Affected status for the CVE
-    const affectedPurl = "pkg:maven/org.apache.log4j/log4j-core@2.14.1";
     mockRecommendationsMap.set(affectedPurl, [
       {
         package: "pkg:maven/org.apache.log4j/log4j-core@2.17.2",
@@ -168,16 +165,15 @@ describe("VulnerabilitiesBySbom remediation column", () => {
     ]);
 
     // When rendering the vulnerabilities table
-    renderComponent();
+    await renderComponent();
 
     // Then the count shows 0 (Affected status does not count as remediation)
     expect(screen.getByText("0 Remediations")).toBeInTheDocument();
   });
 
   /** Verifies that a recommendation with empty vulnerabilities array is not counted. */
-  it("does not count recommendations with empty vulnerabilities array", () => {
+  it("does not count recommendations with empty vulnerabilities array", async () => {
     // Given a recommendation with an empty vulnerabilities array
-    const affectedPurl = "pkg:maven/org.apache.log4j/log4j-core@2.14.1";
     mockRecommendationsMap.set(affectedPurl, [
       {
         package: "pkg:maven/org.apache.log4j/log4j-core@2.17.2",
@@ -186,15 +182,15 @@ describe("VulnerabilitiesBySbom remediation column", () => {
     ]);
 
     // When rendering the vulnerabilities table
-    renderComponent();
+    await renderComponent();
 
     // Then the count shows 0 (no VEX proof for this CVE)
     expect(screen.getByText("0 Remediations")).toBeInTheDocument();
   });
 
   /** Verifies that a CVE row with no recommendations renders "0 Remediations". */
-  it("renders 0 Remediations when no packages have recommendations", () => {
-    renderComponent();
+  it("renders 0 Remediations when no packages have recommendations", async () => {
+    await renderComponent();
     expect(screen.getByText("0 Remediations")).toBeInTheDocument();
   });
 });
