@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
 
 import {
   Button,
@@ -38,6 +37,7 @@ import {
   getAlgorithmUsage,
 } from "@app/pages/crypto-list/algorithm-properties";
 import type { CryptoAlgorithm } from "@app/pages/crypto-list/crypto-context";
+import { AlgorithmPackageCount } from "@app/pages/crypto-list/components/AlgorithmPackageCount";
 import { CryptoAlgorithmDetail } from "@app/pages/crypto-list/components/CryptoAlgorithmDetail";
 import { useFetchCryptoBySbom } from "@app/queries/crypto";
 
@@ -280,16 +280,7 @@ const AlgorithmsTable: React.FC<AssetTableProps> = ({
                         rowIndex,
                       })}
                     >
-                      {item.packages_count > 0 ? (
-                        <Link
-                          to={`/packages?crypto=${encodeURIComponent(item.name)}`}
-                        >
-                          {item.packages_count}{" "}
-                          {item.packages_count === 1 ? "package" : "packages"}
-                        </Link>
-                      ) : (
-                        0
-                      )}
+                      <AlgorithmPackageCount algorithm={item} />
                     </Td>
                   </TableRowContentWithControls>
                 </Tr>

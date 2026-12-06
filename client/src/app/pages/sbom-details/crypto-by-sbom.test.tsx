@@ -72,6 +72,11 @@ let mockKeyResponse = mockKeys;
 let returnEmpty = false;
 const fetchCryptoBySbomSpy = vi.hoisted(() => vi.fn());
 
+const hasPackagePurl = vi.hoisted(() => vi.fn());
+vi.mock("@app/queries/packages", () => ({
+  useHasGeneratingPackagePurl: hasPackagePurl,
+}));
+
 vi.mock("@app/queries/crypto", () => ({
   useFetchCryptoBySbom: (
     sbomId: string,
@@ -146,6 +151,7 @@ describe("CryptoBySbom", () => {
     mockAlgorithmResponse = mockAlgorithms;
     mockKeyResponse = mockKeys;
     returnEmpty = false;
+    hasPackagePurl.mockReset();
   });
 
   afterEach(() => {
@@ -195,6 +201,7 @@ describe("CryptoBySbom", () => {
     expect(screen.getByText("Packages")).toBeInTheDocument();
   });
 
+<<<<<<< HEAD
   it("only links algorithms with a positive API package count", () => {
     mockAlgorithmResponse = [
       { ...mockAlgorithms[0]!, packages_count: 0, properties: { packages: 9 } },
@@ -217,6 +224,22 @@ describe("CryptoBySbom", () => {
     expect(table.getByRole("link", { name: "2 packages" })).toHaveAttribute(
       "href",
       "/packages?crypto=SHA-256",
+=======
+  it("keeps the API package count when no generating package has a PURL", () => {
+    mockAlgorithmResponse = [
+      { ...mockAlgorithms[0]!, packages_count: 1, properties: { packages: 9 } },
+      { ...mockAlgorithms[1]!, packages_count: 1 },
+    ];
+    hasPackagePurl.mockImplementation((_sbom, node) => node === "alg-2");
+    renderComponent();
+
+    const row = screen.getByText("AES-256-GCM").closest("tr")!;
+    expect(within(row).getByText("1 package")).toBeVisible();
+    expect(within(row).queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "1 package" })).toHaveAttribute(
+      "href",
+      "/packages?crypto=RSA-2048",
+>>>>>>> 4b909662 (fix(crypto): double check package has purl)
     );
   });
 
