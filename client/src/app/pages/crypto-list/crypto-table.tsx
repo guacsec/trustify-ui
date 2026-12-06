@@ -193,7 +193,9 @@ export const CryptoTable: React.FC<CryptoTableProps> = ({
                           <Link
                             to={`/packages?crypto=${encodeURIComponent(item.name)}`}
                           >
-                            {item.packages_count}
+                            {item.packages_count > 1
+                              ? `${item.packages_count} packages`
+                              : `${item.packages_count} package`}
                           </Link>
                         ) : (
                           0
@@ -210,7 +212,9 @@ export const CryptoTable: React.FC<CryptoTableProps> = ({
                         <Link
                           to={`/sboms?crypto=${encodeURIComponent(item.name)}`}
                         >
-                          {getSbomsCount(item)}
+                          {getSbomsCount(item) > 1
+                            ? `${getSbomsCount(item)} SBOMs`
+                            : `${getSbomsCount(item)} SBOM`}
                         </Link>
                       </Td>
                     </>
