@@ -58,7 +58,7 @@ export const CryptoSearchProvider: React.FunctionComponent<ICryptoProvider> = ({
       ? [
           {
             categoryKey: FILTER_TEXT_CATEGORY_KEY,
-            title: "Filter",
+            title: "Search",
             placeholderText: "Search by algorithm name",
             type: FilterType.search,
           },
@@ -67,7 +67,7 @@ export const CryptoSearchProvider: React.FunctionComponent<ICryptoProvider> = ({
       : [
           {
             categoryKey: FILTER_TEXT_CATEGORY_KEY,
-            title: "Filter",
+            title: "Search",
             placeholderText: "Search by key name",
             type: FilterType.search,
             // Scope the search to the name field; an unqualified query would
