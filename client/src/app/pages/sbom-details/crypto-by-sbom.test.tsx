@@ -195,6 +195,31 @@ describe("CryptoBySbom", () => {
     expect(screen.getByText("Packages")).toBeInTheDocument();
   });
 
+  it("only links algorithms with a positive API package count", () => {
+    mockAlgorithmResponse = [
+      { ...mockAlgorithms[0]!, packages_count: 0, properties: { packages: 9 } },
+      { ...mockAlgorithms[1]!, packages_count: 1, name: "RSA/SHA 256" },
+      { ...mockAlgorithms[2]!, packages_count: 2 },
+    ];
+    renderComponent();
+
+    const table = within(screen.getByLabelText("Algorithms table"));
+    const empty = table
+      .getByText("AES-256-GCM")
+      .closest("tr")!
+      .querySelector<HTMLElement>('[data-label="Packages"]')!;
+    expect(empty).toHaveTextContent(/^0$/);
+    expect(within(empty).queryByRole("link")).not.toBeInTheDocument();
+    expect(table.getByRole("link", { name: "1 package" })).toHaveAttribute(
+      "href",
+      "/packages?crypto=RSA%2FSHA%20256",
+    );
+    expect(table.getByRole("link", { name: "2 packages" })).toHaveAttribute(
+      "href",
+      "/packages?crypto=SHA-256",
+    );
+  });
+
   it("renders algorithm data with compliance badges", () => {
     renderComponent();
 
