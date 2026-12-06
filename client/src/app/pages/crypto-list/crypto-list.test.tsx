@@ -234,7 +234,9 @@ describe("CryptoList", { timeout: 15_000 }, () => {
     expect(empty).toHaveTextContent(/^0$/);
     expect(within(empty).queryByRole("link")).not.toBeInTheDocument();
     expect(
-      within(packagesCell("RSA/SHA 256")).getByRole("link", { name: "2" }),
+      within(packagesCell("RSA/SHA 256")).getByRole("link", {
+        name: "2 packages",
+      }),
     ).toHaveAttribute("href", "/packages?crypto=RSA%2FSHA%20256");
   });
 
