@@ -1,9 +1,17 @@
 import React from "react";
 import { BrowserRouter, MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { vi } from "vitest";
 
+import { MAX_ITEMS_PER_PAGE } from "@app/Constants";
 import type { HubRequestParams } from "@app/api/models";
 import type { ListRelatedPackagesData } from "@app/client";
 
@@ -125,15 +133,14 @@ describe("CryptoList", { timeout: 15_000 }, () => {
     window.history.replaceState({}, "", "/");
   });
 
+  const createQueryClient = () =>
+    new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const renderComponent = (
     Router: React.ComponentType<React.PropsWithChildren> = MemoryRouter,
+    client = createQueryClient(),
   ) =>
     render(
-      <QueryClientProvider
-        client={
-          new QueryClient({ defaultOptions: { queries: { retry: false } } })
-        }
-      >
+      <QueryClientProvider client={client}>
         <Router>
           <CryptoList />
         </Router>
@@ -287,18 +294,44 @@ describe("CryptoList", { timeout: 15_000 }, () => {
       ]),
     );
     expect(listRelatedPackages).toHaveBeenCalledTimes(3);
+    for (const [{ query }] of listRelatedPackages.mock.calls) {
+      expect(query.limit).toBe(MAX_ITEMS_PER_PAGE);
+    }
   });
 
   it("keeps the package count as text if the related-package lookup fails", async () => {
     mockAlgorithmResponse = [{ ...mockAlgorithms[0]!, packages_count: 1 }];
-    listRelatedPackages.mockRejectedValue(new Error("Lookup unavailable"));
-    renderComponent();
+    const client = createQueryClient();
+    const error = new Error("Lookup unavailable");
+    listRelatedPackages
+      .mockResolvedValueOnce({
+        data: {
+          items: [{ package: { purl: [{ purl: "pkg:generic/provider" }] } }],
+          total: 1,
+        },
+      })
+      .mockRejectedValueOnce(error);
+    renderComponent(MemoryRouter, client);
 
-    expect(await screen.findByText("1 package")).toBeVisible();
-    expect(listRelatedPackages).toHaveBeenCalledTimes(1);
+    // Start with a real link: the initial pending render can't satisfy the assertion below.
     expect(
-      screen.queryByRole("link", { name: "1 package" }),
-    ).not.toBeInTheDocument();
+      await screen.findByRole("link", { name: "1 package" }),
+    ).toBeVisible();
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+    expect(
+      client
+        .getQueryCache()
+        .getAll()
+        .map((query) => query.state.error),
+    ).toContain(error);
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("link", { name: "1 package" }),
+      ).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("1 package")).toBeVisible();
   });
 
   it.each([

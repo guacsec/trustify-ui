@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
 
+import { MAX_ITEMS_PER_PAGE } from "@app/Constants";
 import type { HubRequestParams } from "@app/api/models";
 
 import { client } from "../axios-config/apiInit";
@@ -66,7 +67,7 @@ export const useHasGeneratingPackagePurl = (
             which: "right",
             relationship: "generates",
             offset,
-            limit: 100,
+            limit: MAX_ITEMS_PER_PAGE,
             total: true,
           },
         });
