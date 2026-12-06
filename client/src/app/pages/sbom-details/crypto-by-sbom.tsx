@@ -69,9 +69,6 @@ const getKeySize = (item: CryptoAlgorithm): string => {
 const getOccurrences = (item: CryptoAlgorithm): number =>
   (algProps(item).occurrences as number) ?? 1;
 
-const getPackagesCount = (item: CryptoAlgorithm): number =>
-  (algProps(item).packages as number) ?? 0;
-
 const getParameterSet = (item: CryptoAlgorithm): string | undefined =>
   (algProps(item).parameterSetIdentifier as string) ?? undefined;
 
@@ -198,7 +195,6 @@ const AlgorithmsTable: React.FC<AssetTableProps> = ({
         >
           {currentPageItems.map((item, rowIndex) => {
             const parameterSet = getParameterSet(item);
-            const packagesCount = getPackagesCount(item);
             return (
               <Tbody key={item.node_id}>
                 <Tr {...getTrProps({ item })}>
@@ -284,12 +280,16 @@ const AlgorithmsTable: React.FC<AssetTableProps> = ({
                         rowIndex,
                       })}
                     >
-                      <Link
-                        to={`/packages?crypto=${encodeURIComponent(item.name)}`}
-                      >
-                        {packagesCount}{" "}
-                        {packagesCount === 1 ? "package" : "packages"}
-                      </Link>
+                      {item.packages_count > 0 ? (
+                        <Link
+                          to={`/packages?crypto=${encodeURIComponent(item.name)}`}
+                        >
+                          {item.packages_count}{" "}
+                          {item.packages_count === 1 ? "package" : "packages"}
+                        </Link>
+                      ) : (
+                        0
+                      )}
                     </Td>
                   </TableRowContentWithControls>
                 </Tr>
