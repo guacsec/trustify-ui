@@ -392,7 +392,7 @@ describe("CryptoList", { timeout: 15_000 }, () => {
       fireEvent.click(within(toolbar).getByLabelText("filtered-by"));
     });
     expect(screen.getAllByRole("menuitem").map((c) => c.textContent)).toEqual([
-      "Filter",
+      "Search",
       "Primitive",
       "Usage",
     ]);
@@ -434,7 +434,7 @@ describe("CryptoList", { timeout: 15_000 }, () => {
 
     await submitAlgorithmFilter(
       toolbar,
-      "Filter",
+      "Search",
       "Search by algorithm name",
       "rsa",
     );
