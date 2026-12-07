@@ -7,18 +7,32 @@ export async function uploadFiles(
   type: "sbom" | "advisory",
   files: string[],
 ): Promise<string[]> {
-  const uploads = files.map((file) => {
-    const fileStream = fs.createReadStream(file);
+  const ids: string[] = [];
+
+  for (const [index, file] of files.entries()) {
     const contentType = file.endsWith(".bz2")
       ? "application/json+bzip2"
       : "application/json";
-    return axios.post(`/api/v3/${type}`, fileStream, {
-      headers: { "Content-Type": contentType },
-    });
-  });
 
-  const responses = await Promise.all(uploads);
-  const ids = responses.map((response) => response.data.id);
+    logger.info(
+      `Uploading ${type} ${index + 1}/${files.length}: ${file} (${contentType})`,
+    );
+
+    const fileStream = fs.createReadStream(file);
+
+    try {
+      const { data } = await axios.post(`/api/v3/${type}`, fileStream, {
+        headers: { "Content-Type": contentType },
+      });
+
+      ids.push(data.id);
+    } catch (error) {
+      logger.error(`Failed to upload ${type} from ${file}`);
+      throw error;
+    } finally {
+      fileStream.destroy();
+    }
+  }
 
   return ids;
 }
