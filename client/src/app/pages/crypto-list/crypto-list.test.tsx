@@ -1,9 +1,19 @@
 import React from "react";
 import { BrowserRouter, MemoryRouter } from "react-router-dom";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { vi } from "vitest";
 
+import { MAX_ITEMS_PER_PAGE } from "@app/Constants";
 import type { HubRequestParams } from "@app/api/models";
+import type { ListRelatedPackagesData } from "@app/client";
 
 import type { CryptoAlgorithm, CryptoPolicySummary } from "./crypto-context";
 
@@ -60,6 +70,12 @@ let mockAlgorithmResponse = mockAlgorithms;
 let mockKeyResponse = mockKeys;
 const fetchCryptoAlgorithmsSpy = vi.hoisted(() => vi.fn());
 
+const listRelatedPackages = vi.hoisted(() => vi.fn());
+vi.mock("@app/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@app/client")>()),
+  listRelatedPackages,
+}));
+
 vi.mock("@app/queries/crypto", () => ({
   useFetchCryptoPolicySummary: () => ({
     result: mockSummary,
@@ -110,18 +126,27 @@ describe("CryptoList", { timeout: 15_000 }, () => {
   beforeEach(() => {
     mockAlgorithmResponse = mockAlgorithms;
     mockKeyResponse = mockKeys;
+    listRelatedPackages.mockReset();
   });
 
   afterEach(() => {
     window.history.replaceState({}, "", "/");
   });
 
-  const renderBrowserComponent = () =>
+  const createQueryClient = () =>
+    new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const renderComponent = (
+    Router: React.ComponentType<React.PropsWithChildren> = MemoryRouter,
+    client = createQueryClient(),
+  ) =>
     render(
-      <BrowserRouter>
-        <CryptoList />
-      </BrowserRouter>,
+      <QueryClientProvider client={client}>
+        <Router>
+          <CryptoList />
+        </Router>
+      </QueryClientProvider>,
     );
+  const renderBrowserComponent = () => renderComponent(BrowserRouter);
 
   const getLastAlgorithmCall = () => {
     const calls = (
@@ -151,13 +176,6 @@ describe("CryptoList", { timeout: 15_000 }, () => {
     fireEvent.change(input, { target: { value } });
     fireEvent.keyDown(input, { key: "Enter" });
   };
-
-  const renderComponent = () =>
-    render(
-      <MemoryRouter>
-        <CryptoList />
-      </MemoryRouter>,
-    );
 
   /** Verifies that the page title is rendered. */
   it("renders the page title", () => {
@@ -218,11 +236,31 @@ describe("CryptoList", { timeout: 15_000 }, () => {
   });
 
   /** Only a non-empty Packages result should offer navigation. */
-  it("links positive package counts and renders zero as plain text", () => {
+  it("links only packages with a PURL for the asset in its own SBOM", async () => {
     mockAlgorithmResponse = [
       mockAlgorithms[0]!,
       { ...mockAlgorithms[1]!, name: "RSA/SHA 256", packages_count: 2 },
+      {
+        ...mockAlgorithms[1]!,
+        sbom_id: "other-sbom",
+        name: "RSA/SHA 256",
+        packages_count: 1,
+      },
     ];
+    listRelatedPackages.mockImplementation(
+      ({ path, query }: ListRelatedPackagesData) => {
+        // One related package per page; only the second provider has a PURL.
+        const providers =
+          path.id === "urn:uuid:test-sbom-id"
+            ? [[], [{ purl: "pkg:maven/org.acme/crypto-library@1.0.0" }]]
+            : [[]];
+        const offset = query?.offset ?? 0;
+        const items = providers
+          .slice(offset, offset + 1)
+          .map((purl) => ({ package: { purl } }));
+        return { data: { items, total: providers.length } };
+      },
+    );
     renderComponent();
 
     const packagesCell = (name: string) =>
@@ -234,10 +272,66 @@ describe("CryptoList", { timeout: 15_000 }, () => {
     expect(empty).toHaveTextContent(/^0$/);
     expect(within(empty).queryByRole("link")).not.toBeInTheDocument();
     expect(
-      within(packagesCell("RSA/SHA 256")).getByRole("link", {
-        name: "2 packages",
-      }),
+      await screen.findByRole("link", { name: "2 packages" }),
     ).toHaveAttribute("href", "/packages?crypto=RSA%2FSHA%20256");
+    expect(screen.getByText("1 package")).toBeVisible();
+    expect(
+      screen.queryByRole("link", { name: "1 package" }),
+    ).not.toBeInTheDocument();
+    expect(
+      listRelatedPackages.mock.calls.map(([{ path, query }]) => [
+        path.id,
+        query.reference,
+        query.which,
+        query.relationship,
+        query.offset,
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["urn:uuid:test-sbom-id", "alg-2", "right", "generates", 0],
+        ["urn:uuid:test-sbom-id", "alg-2", "right", "generates", 1],
+        ["urn:uuid:other-sbom", "alg-2", "right", "generates", 0],
+      ]),
+    );
+    expect(listRelatedPackages).toHaveBeenCalledTimes(3);
+    for (const [{ query }] of listRelatedPackages.mock.calls) {
+      expect(query.limit).toBe(MAX_ITEMS_PER_PAGE);
+    }
+  });
+
+  it("keeps the package count as text if the related-package lookup fails", async () => {
+    mockAlgorithmResponse = [{ ...mockAlgorithms[0]!, packages_count: 1 }];
+    const client = createQueryClient();
+    const error = new Error("Lookup unavailable");
+    listRelatedPackages
+      .mockResolvedValueOnce({
+        data: {
+          items: [{ package: { purl: [{ purl: "pkg:generic/provider" }] } }],
+          total: 1,
+        },
+      })
+      .mockRejectedValueOnce(error);
+    renderComponent(MemoryRouter, client);
+
+    // Start with a real link: the initial pending render can't satisfy the assertion below.
+    expect(
+      await screen.findByRole("link", { name: "1 package" }),
+    ).toBeVisible();
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+    expect(
+      client
+        .getQueryCache()
+        .getAll()
+        .map((query) => query.state.error),
+    ).toContain(error);
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("link", { name: "1 package" }),
+      ).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("1 package")).toBeVisible();
   });
 
   it.each([
@@ -389,11 +483,7 @@ describe("CryptoList", { timeout: 15_000 }, () => {
     const filters = encodeURIComponent(JSON.stringify({ "": ["rsa"] }));
     // URL params are written through document.location, so a real browser router is needed
     window.history.replaceState({}, "", `/?ck:filters=${filters}`);
-    render(
-      <BrowserRouter>
-        <CryptoList />
-      </BrowserRouter>,
-    );
+    renderBrowserComponent();
 
     const keysCalls = (
       fetchCryptoAlgorithmsSpy.mock.calls as [
