@@ -42,6 +42,7 @@ export interface CryptoAlgorithm {
   properties: Record<string, unknown>;
   policy_status: string;
   packages_count: number;
+  has_package_purl: boolean;
   sboms_count: number;
   recommendation?: string | null;
 }
