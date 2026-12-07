@@ -16,6 +16,7 @@ const mockAlgorithms: CryptoAlgorithm[] = [
     properties: { primitive: "block-cipher" },
     policy_status: "compliant",
     packages_count: 0,
+    has_package_purl: false,
     sboms_count: 0,
   },
   {
@@ -27,6 +28,7 @@ const mockAlgorithms: CryptoAlgorithm[] = [
     properties: { primitive: "pke", parameterSetIdentifier: "2048" },
     policy_status: "warning",
     packages_count: 0,
+    has_package_purl: false,
     sboms_count: 0,
   },
   {
@@ -38,6 +40,7 @@ const mockAlgorithms: CryptoAlgorithm[] = [
     properties: { primitive: "hash" },
     policy_status: "non_compliant",
     packages_count: 0,
+    has_package_purl: false,
     sboms_count: 0,
   },
 ];
@@ -52,6 +55,7 @@ const mockKeys: CryptoAlgorithm[] = [
     properties: { type: "private-key", size: 2048 },
     policy_status: "compliant",
     packages_count: 0,
+    has_package_purl: false,
     sboms_count: 0,
   },
   {
@@ -63,6 +67,7 @@ const mockKeys: CryptoAlgorithm[] = [
     properties: { type: "public-key" },
     policy_status: "compliant",
     packages_count: 0,
+    has_package_purl: false,
     sboms_count: 0,
   },
 ];
@@ -71,11 +76,6 @@ let mockAlgorithmResponse = mockAlgorithms;
 let mockKeyResponse = mockKeys;
 let returnEmpty = false;
 const fetchCryptoBySbomSpy = vi.hoisted(() => vi.fn());
-
-const hasPackagePurl = vi.hoisted(() => vi.fn());
-vi.mock("@app/queries/packages", () => ({
-  useHasGeneratingPackagePurl: hasPackagePurl,
-}));
 
 vi.mock("@app/queries/crypto", () => ({
   useFetchCryptoBySbom: (
@@ -151,7 +151,6 @@ describe("CryptoBySbom", () => {
     mockAlgorithmResponse = mockAlgorithms;
     mockKeyResponse = mockKeys;
     returnEmpty = false;
-    hasPackagePurl.mockReset();
   });
 
   afterEach(() => {
@@ -204,11 +203,17 @@ describe("CryptoBySbom", () => {
   it("keeps the API package count when no generating package has a PURL", () => {
     mockAlgorithmResponse = [
       { ...mockAlgorithms[0]!, packages_count: 1, properties: { packages: 9 } },
-      { ...mockAlgorithms[1]!, packages_count: 1 },
+      { ...mockAlgorithms[1]!, packages_count: 1, has_package_purl: true },
+      mockAlgorithms[2]!,
     ];
-    hasPackagePurl.mockImplementation((_sbom, node) => node === "alg-2");
     renderComponent();
 
+    const empty = screen
+      .getByText("SHA-256")
+      .closest("tr")!
+      .querySelector<HTMLElement>('[data-label="Packages"]')!;
+    expect(empty).toHaveTextContent(/^0$/);
+    expect(within(empty).queryByRole("link")).not.toBeInTheDocument();
     const row = screen.getByText("AES-256-GCM").closest("tr")!;
     expect(within(row).getByText("1 package")).toBeVisible();
     expect(within(row).queryByRole("link")).not.toBeInTheDocument();
