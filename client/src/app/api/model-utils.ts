@@ -16,8 +16,13 @@ import {
   t_global_icon_color_severity_undefined_default as undefinedColor,
 } from "@patternfly/react-tokens";
 
-import type { Score, ScoreType } from "@app/client";
-import type { ExtendedSeverity, Label, VulnerabilityStatus } from "./models";
+import type { BaseScore, Score, ScoreType } from "@app/client";
+import {
+  type ExtendedSeverity,
+  type Label,
+  type VulnerabilityStatus,
+  extendedSeverityFromSeverity,
+} from "./models";
 
 type ListType = {
   [key in ExtendedSeverity]: {
@@ -180,6 +185,26 @@ export const extractPriorityScoreFromScores = (scores: Score[]) => {
 
   return [...scores].sort(compareByScoreTypeFn((item) => item.type))[0] ?? null;
 };
+
+/**
+ * The severity of a finding.
+ *
+ * A remediation bundle is reported under the CVEs it addresses. Its CVSS vector describes the
+ * bundle, so it is never attributed to the CVE: the CVE keeps its own severity, which the API
+ * exposes on the vulnerability head. Prefer the severity the assessment itself states, and fall
+ * back to the finding's base severity otherwise.
+ *
+ * Only the severity crosses that line. A score is an assertion made by whoever stated it, so a
+ * caller that needs one keeps using {@link extractPriorityScoreFromScores} and shows what that
+ * source actually said.
+ */
+export const extractSeverityForFinding = (
+  scores: Score[],
+  baseScore?: BaseScore | null,
+): ExtendedSeverity =>
+  extendedSeverityFromSeverity(
+    extractPriorityScoreFromScores(scores)?.severity ?? baseScore?.severity,
+  );
 
 export const extractPriorityItemBasedOnScoresType = <T>(
   items: T[],
