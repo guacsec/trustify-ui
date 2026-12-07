@@ -3,6 +3,7 @@ import React from "react";
 import {
   compareByScoreTypeFn,
   extractPriorityScoreFromScores,
+  extractSeverityForFinding,
 } from "@app/api/model-utils";
 import {
   type ExtendedSeverity,
@@ -88,9 +89,13 @@ export const useVulnerabilitiesOfSbomByPurls = (purls: string[]) => {
             (item) => !areVulnerabilityOfPackageEqual(item, existingElement),
           );
 
+          // A score is asserted by the source that states it, so the grouping only selects
+          // and ranks the scores the advisories actually report; a finding's own severity is
+          // a different question, answered below.
           const score = extractPriorityScoreFromScores(current.scores);
-          const extendedSeverity = extendedSeverityFromSeverity(
-            score?.severity,
+          const extendedSeverity = extractSeverityForFinding(
+            current.scores,
+            current.vulnerability.base_score,
           );
 
           // new advisories
@@ -109,21 +114,30 @@ export const useVulnerabilitiesOfSbomByPurls = (purls: string[]) => {
           purls.add(current.purl);
 
           // new opinionated advisory
+          //
+          // The group points at a source that stated a score, never at one that stayed silent:
+          // a missing score is not a preference, and ranking it as one (it sorts first) would
+          // name an advisory that said nothing about the finding.
+          const existingScore = existingElement.opinionatedAdvisory.score;
           let opinionatedAdvisory: AdvisoryHead | null;
           let opinionatedScore: Score | null;
-          if (existingElement.opinionatedAdvisory.score?.type !== score?.type) {
+          if (!score) {
+            opinionatedAdvisory = existingElement.opinionatedAdvisory.advisory;
+            opinionatedScore = existingScore;
+          } else if (!existingScore) {
+            opinionatedAdvisory = current.advisory;
+            opinionatedScore = score;
+          } else if (existingScore.type !== score.type) {
             const preferedAdvisoryScore = [
               {
                 advisory: existingElement.opinionatedAdvisory.advisory,
-                score: existingElement.opinionatedAdvisory.score,
+                score: existingScore,
               },
               {
                 advisory: current.advisory,
                 score: score,
               },
-            ].sort(
-              compareByScoreTypeFn((item) => item.score?.type ?? null),
-            )[0]!;
+            ].sort(compareByScoreTypeFn((item) => item.score.type))[0]!;
 
             opinionatedAdvisory = preferedAdvisoryScore.advisory;
             opinionatedScore = preferedAdvisoryScore.score;
@@ -132,14 +146,13 @@ export const useVulnerabilitiesOfSbomByPurls = (purls: string[]) => {
               advisory: newOpinionatedAdvisory,
               score: newOpinionatedScore,
             } =
-              (score?.value ?? 0) >
-              (existingElement.opinionatedAdvisory.score?.value ?? 0)
+              score.value > existingScore.value
                 ? {
                     score: score,
                     advisory: current.advisory,
                   }
                 : {
-                    score: existingElement.opinionatedAdvisory.score,
+                    score: existingScore,
                     advisory: existingElement.opinionatedAdvisory.advisory,
                   };
 
@@ -147,9 +160,17 @@ export const useVulnerabilitiesOfSbomByPurls = (purls: string[]) => {
             opinionatedScore = newOpinionatedScore;
           }
 
-          const opinionatedExtendedSeverity = extendedSeverityFromSeverity(
-            opinionatedScore?.severity,
-          );
+          // The group follows the advisory it points at, and keeps that advisory's own
+          // severity view. Every advisory in a group reports on the same vulnerability, so
+          // the vulnerability's own severity answers for the group when none states one.
+          const selectedAdvisory = opinionatedAdvisory
+            ? advisories.get(opinionatedAdvisory.identifier)
+            : undefined;
+          const opinionatedExtendedSeverity =
+            selectedAdvisory?.opinionatedExtendedSeverity ??
+            extendedSeverityFromSeverity(
+              current.vulnerability.base_score?.severity,
+            );
 
           const updatedItemInArray: VulnerabilityOfSbomFromAnalysis = {
             // existing element
@@ -168,8 +189,9 @@ export const useVulnerabilitiesOfSbomByPurls = (purls: string[]) => {
           result = [...arrayWithoutExistingItem, updatedItemInArray];
         } else {
           const score = extractPriorityScoreFromScores(current.scores);
-          const extendedSeverity = extendedSeverityFromSeverity(
-            score?.severity,
+          const extendedSeverity = extractSeverityForFinding(
+            current.scores,
+            current.vulnerability.base_score,
           );
 
           // advisories

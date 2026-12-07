@@ -3,6 +3,7 @@ import React from "react";
 import {
   compareByScoreTypeFn,
   extractPriorityItemBasedOnScoresType,
+  extractSeverityForFinding,
 } from "@app/api/model-utils";
 import {
   type ExtendedSeverity,
@@ -149,7 +150,10 @@ const advisoryToModels = (advisories: SbomAdvisory[]) => {
           current.scores,
           (item) => item.type,
         );
-        const extendedSeverity = extendedSeverityFromSeverity(score?.severity);
+        const extendedSeverity = extractSeverityForFinding(
+          current.scores,
+          current.base_score,
+        );
 
         // new advisories
         const advisories = new Map<string, AdvisoryFromAnalysis>(
@@ -168,19 +172,30 @@ const advisoryToModels = (advisories: SbomAdvisory[]) => {
         enrichPurlMapWithPackages(purls, current.packages);
 
         // new opinionated advisory
+        //
+        // The group points at a source that stated a score, never at one that stayed silent: a
+        // missing score is not a preference, and ranking it as one (it sorts first) would name
+        // an advisory that said nothing about the finding. Statements are compared as before.
+        const existingScore = existingElement.opinionatedAdvisory.score;
         let opinionatedAdvisory: AdvisoryHead | null;
         let opinionatedScore: ScoredVector | null;
-        if (existingElement.opinionatedAdvisory.score?.type !== score?.type) {
+        if (!score) {
+          opinionatedAdvisory = existingElement.opinionatedAdvisory.advisory;
+          opinionatedScore = existingScore;
+        } else if (!existingScore) {
+          opinionatedAdvisory = current.advisory;
+          opinionatedScore = score;
+        } else if (existingScore.type !== score.type) {
           const preferedAdvisoryScore = [
             {
               advisory: existingElement.opinionatedAdvisory.advisory,
-              score: existingElement.opinionatedAdvisory.score,
+              score: existingScore,
             },
             {
               advisory: current.advisory,
               score: score,
             },
-          ].sort(compareByScoreTypeFn((item) => item.score?.type ?? null))[0]!;
+          ].sort(compareByScoreTypeFn((item) => item.score.type))[0]!;
 
           opinionatedAdvisory = preferedAdvisoryScore.advisory;
           opinionatedScore = preferedAdvisoryScore.score;
@@ -189,14 +204,13 @@ const advisoryToModels = (advisories: SbomAdvisory[]) => {
             advisory: newOpinionatedAdvisory,
             score: newOpinionatedScore,
           } =
-            (score?.value ?? 0) >
-            (existingElement.opinionatedAdvisory.score?.value ?? 0)
+            score.value > existingScore.value
               ? {
                   score: score,
                   advisory: current.advisory,
                 }
               : {
-                  score: existingElement.opinionatedAdvisory.score,
+                  score: existingScore,
                   advisory: existingElement.opinionatedAdvisory.advisory,
                 };
 
@@ -204,9 +218,12 @@ const advisoryToModels = (advisories: SbomAdvisory[]) => {
           opinionatedScore = newOpinionatedScore;
         }
 
-        const opinionatedExtendedSeverity = extendedSeverityFromSeverity(
-          opinionatedScore?.severity,
-        );
+        const opinionatedExtendedSeverity =
+          (opinionatedAdvisory
+            ? advisories.get(opinionatedAdvisory.identifier)
+            : undefined
+          )?.opinionatedExtendedSeverity ??
+          extendedSeverityFromSeverity(current.base_score?.severity);
 
         const updatedItemInArray: VulnerabilityOfSbom = {
           // existing element
@@ -228,7 +245,10 @@ const advisoryToModels = (advisories: SbomAdvisory[]) => {
           current.scores,
           (item) => item.type,
         );
-        const extendedSeverity = extendedSeverityFromSeverity(score?.severity);
+        const extendedSeverity = extractSeverityForFinding(
+          current.scores,
+          current.base_score,
+        );
 
         // advisories
         const advisories = new Map<string, AdvisoryFromAnalysis>();
