@@ -1,19 +1,10 @@
 import React from "react";
 import { BrowserRouter, MemoryRouter } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 
-import { MAX_ITEMS_PER_PAGE } from "@app/Constants";
 import type { HubRequestParams } from "@app/api/models";
-import type { ListRelatedPackagesData } from "@app/client";
 
 import type { CryptoAlgorithm, CryptoPolicySummary } from "./crypto-context";
 
@@ -34,6 +25,7 @@ const mockAlgorithms: CryptoAlgorithm[] = [
     properties: { primitive: "pke", cryptoFunctions: ["keygen"] },
     policy_status: "compliant",
     packages_count: 0,
+    has_package_purl: false,
     sboms_count: 0,
   },
   {
@@ -48,6 +40,7 @@ const mockAlgorithms: CryptoAlgorithm[] = [
     },
     policy_status: "non_compliant",
     packages_count: 0,
+    has_package_purl: false,
     sboms_count: 0,
   },
 ];
@@ -62,6 +55,7 @@ const mockKeys: CryptoAlgorithm[] = [
     properties: { type: "private-key" },
     policy_status: "compliant",
     packages_count: 0,
+    has_package_purl: false,
     sboms_count: 0,
   },
 ];
@@ -133,18 +127,13 @@ describe("CryptoList", { timeout: 15_000 }, () => {
     window.history.replaceState({}, "", "/");
   });
 
-  const createQueryClient = () =>
-    new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const renderComponent = (
     Router: React.ComponentType<React.PropsWithChildren> = MemoryRouter,
-    client = createQueryClient(),
   ) =>
     render(
-      <QueryClientProvider client={client}>
-        <Router>
-          <CryptoList />
-        </Router>
-      </QueryClientProvider>,
+      <Router>
+        <CryptoList />
+      </Router>,
     );
   const renderBrowserComponent = () => renderComponent(BrowserRouter);
 
@@ -235,103 +224,35 @@ describe("CryptoList", { timeout: 15_000 }, () => {
     expect(screen.getAllByText("SBOMs").length).toBeGreaterThanOrEqual(1);
   });
 
-  /** Only a non-empty Packages result should offer navigation. */
-  it("links only packages with a PURL for the asset in its own SBOM", async () => {
+  it("links a package count only when that finding has a package PURL", () => {
+    const rsa = { ...mockAlgorithms[1]!, name: "RSA/SHA 256" };
     mockAlgorithmResponse = [
       mockAlgorithms[0]!,
-      { ...mockAlgorithms[1]!, name: "RSA/SHA 256", packages_count: 2 },
+      { ...rsa, packages_count: 2, has_package_purl: true },
       {
-        ...mockAlgorithms[1]!,
+        ...rsa,
         sbom_id: "other-sbom",
-        name: "RSA/SHA 256",
         packages_count: 1,
+        has_package_purl: false,
       },
     ];
-    listRelatedPackages.mockImplementation(
-      ({ path, query }: ListRelatedPackagesData) => {
-        // One related package per page; only the second provider has a PURL.
-        const providers =
-          path.id === "urn:uuid:test-sbom-id"
-            ? [[], [{ purl: "pkg:maven/org.acme/crypto-library@1.0.0" }]]
-            : [[]];
-        const offset = query?.offset ?? 0;
-        const items = providers
-          .slice(offset, offset + 1)
-          .map((purl) => ({ package: { purl } }));
-        return { data: { items, total: providers.length } };
-      },
-    );
     renderComponent();
 
-    const packagesCell = (name: string) =>
-      screen
-        .getByText(name)
-        .closest("tr")!
-        .querySelector<HTMLElement>('[data-label="Packages"]')!;
-    const empty = packagesCell("AES-256-GCM");
+    const empty = screen
+      .getByText("AES-256-GCM")
+      .closest("tr")!
+      .querySelector<HTMLElement>('[data-label="Packages"]')!;
     expect(empty).toHaveTextContent(/^0$/);
     expect(within(empty).queryByRole("link")).not.toBeInTheDocument();
-    expect(
-      await screen.findByRole("link", { name: "2 packages" }),
-    ).toHaveAttribute("href", "/packages?crypto=RSA%2FSHA%20256");
+    expect(screen.getByRole("link", { name: "2 packages" })).toHaveAttribute(
+      "href",
+      "/packages?crypto=RSA%2FSHA%20256",
+    );
     expect(screen.getByText("1 package")).toBeVisible();
     expect(
       screen.queryByRole("link", { name: "1 package" }),
     ).not.toBeInTheDocument();
-    expect(
-      listRelatedPackages.mock.calls.map(([{ path, query }]) => [
-        path.id,
-        query.reference,
-        query.which,
-        query.relationship,
-        query.offset,
-      ]),
-    ).toEqual(
-      expect.arrayContaining([
-        ["urn:uuid:test-sbom-id", "alg-2", "right", "generates", 0],
-        ["urn:uuid:test-sbom-id", "alg-2", "right", "generates", 1],
-        ["urn:uuid:other-sbom", "alg-2", "right", "generates", 0],
-      ]),
-    );
-    expect(listRelatedPackages).toHaveBeenCalledTimes(3);
-    for (const [{ query }] of listRelatedPackages.mock.calls) {
-      expect(query.limit).toBe(MAX_ITEMS_PER_PAGE);
-    }
-  });
-
-  it("keeps the package count as text if the related-package lookup fails", async () => {
-    mockAlgorithmResponse = [{ ...mockAlgorithms[0]!, packages_count: 1 }];
-    const client = createQueryClient();
-    const error = new Error("Lookup unavailable");
-    listRelatedPackages
-      .mockResolvedValueOnce({
-        data: {
-          items: [{ package: { purl: [{ purl: "pkg:generic/provider" }] } }],
-          total: 1,
-        },
-      })
-      .mockRejectedValueOnce(error);
-    renderComponent(MemoryRouter, client);
-
-    // Start with a real link: the initial pending render can't satisfy the assertion below.
-    expect(
-      await screen.findByRole("link", { name: "1 package" }),
-    ).toBeVisible();
-    await act(async () => {
-      await client.invalidateQueries();
-    });
-    expect(
-      client
-        .getQueryCache()
-        .getAll()
-        .map((query) => query.state.error),
-    ).toContain(error);
-    await waitFor(() => {
-      expect(
-        screen.queryByRole("link", { name: "1 package" }),
-      ).not.toBeInTheDocument();
-    });
-    expect(screen.getByText("1 package")).toBeVisible();
+    expect(listRelatedPackages).not.toHaveBeenCalled();
   });
 
   it.each([
