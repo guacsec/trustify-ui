@@ -1,1 +1,0 @@
-import{Un as e,bn as t,i as n,kr as r}from"./useBranding-CNurVhem.js";var i=`licenses`,a=(a={},o=!1)=>{let{data:s,isLoading:c,error:l,refetch:u}=r({queryKey:[i,a],queryFn:()=>e({client:t,query:{...n(a)}}),enabled:!o});return{result:{data:s?.data?.items||[],total:s?.data?.total??0,params:a},isFetching:c,fetchError:l,refetch:u}};export{a as t};
