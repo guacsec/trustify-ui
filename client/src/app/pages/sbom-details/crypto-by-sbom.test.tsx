@@ -16,6 +16,7 @@ const mockAlgorithms: CryptoAlgorithm[] = [
     properties: { primitive: "block-cipher" },
     policy_status: "compliant",
     packages_count: 0,
+    has_package_purl: false,
     sboms_count: 0,
   },
   {
@@ -27,6 +28,7 @@ const mockAlgorithms: CryptoAlgorithm[] = [
     properties: { primitive: "pke", parameterSetIdentifier: "2048" },
     policy_status: "warning",
     packages_count: 0,
+    has_package_purl: false,
     sboms_count: 0,
   },
   {
@@ -38,6 +40,7 @@ const mockAlgorithms: CryptoAlgorithm[] = [
     properties: { primitive: "hash" },
     policy_status: "non_compliant",
     packages_count: 0,
+    has_package_purl: false,
     sboms_count: 0,
   },
 ];
@@ -52,6 +55,7 @@ const mockKeys: CryptoAlgorithm[] = [
     properties: { type: "private-key", size: 2048 },
     policy_status: "compliant",
     packages_count: 0,
+    has_package_purl: false,
     sboms_count: 0,
   },
   {
@@ -63,6 +67,7 @@ const mockKeys: CryptoAlgorithm[] = [
     properties: { type: "public-key" },
     policy_status: "compliant",
     packages_count: 0,
+    has_package_purl: false,
     sboms_count: 0,
   },
 ];
@@ -195,28 +200,26 @@ describe("CryptoBySbom", () => {
     expect(screen.getByText("Packages")).toBeInTheDocument();
   });
 
-  it("only links algorithms with a positive API package count", () => {
+  it("keeps the API package count when no generating package has a PURL", () => {
     mockAlgorithmResponse = [
-      { ...mockAlgorithms[0]!, packages_count: 0, properties: { packages: 9 } },
-      { ...mockAlgorithms[1]!, packages_count: 1, name: "RSA/SHA 256" },
-      { ...mockAlgorithms[2]!, packages_count: 2 },
+      { ...mockAlgorithms[0]!, packages_count: 1, properties: { packages: 9 } },
+      { ...mockAlgorithms[1]!, packages_count: 1, has_package_purl: true },
+      mockAlgorithms[2]!,
     ];
     renderComponent();
 
-    const table = within(screen.getByLabelText("Algorithms table"));
-    const empty = table
-      .getByText("AES-256-GCM")
+    const empty = screen
+      .getByText("SHA-256")
       .closest("tr")!
       .querySelector<HTMLElement>('[data-label="Packages"]')!;
     expect(empty).toHaveTextContent(/^0$/);
     expect(within(empty).queryByRole("link")).not.toBeInTheDocument();
-    expect(table.getByRole("link", { name: "1 package" })).toHaveAttribute(
+    const row = screen.getByText("AES-256-GCM").closest("tr")!;
+    expect(within(row).getByText("1 package")).toBeVisible();
+    expect(within(row).queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "1 package" })).toHaveAttribute(
       "href",
-      "/packages?crypto=RSA%2FSHA%20256",
-    );
-    expect(table.getByRole("link", { name: "2 packages" })).toHaveAttribute(
-      "href",
-      "/packages?crypto=SHA-256",
+      "/packages?crypto=RSA-2048",
     );
   });
 

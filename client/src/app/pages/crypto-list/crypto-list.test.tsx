@@ -1,5 +1,6 @@
 import React from "react";
 import { BrowserRouter, MemoryRouter } from "react-router-dom";
+
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 
@@ -24,6 +25,7 @@ const mockAlgorithms: CryptoAlgorithm[] = [
     properties: { primitive: "pke", cryptoFunctions: ["keygen"] },
     policy_status: "compliant",
     packages_count: 0,
+    has_package_purl: false,
     sboms_count: 0,
   },
   {
@@ -38,6 +40,7 @@ const mockAlgorithms: CryptoAlgorithm[] = [
     },
     policy_status: "non_compliant",
     packages_count: 0,
+    has_package_purl: false,
     sboms_count: 0,
   },
 ];
@@ -52,6 +55,7 @@ const mockKeys: CryptoAlgorithm[] = [
     properties: { type: "private-key" },
     policy_status: "compliant",
     packages_count: 0,
+    has_package_purl: false,
     sboms_count: 0,
   },
 ];
@@ -59,6 +63,12 @@ const mockKeys: CryptoAlgorithm[] = [
 let mockAlgorithmResponse = mockAlgorithms;
 let mockKeyResponse = mockKeys;
 const fetchCryptoAlgorithmsSpy = vi.hoisted(() => vi.fn());
+
+const listRelatedPackages = vi.hoisted(() => vi.fn());
+vi.mock("@app/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@app/client")>()),
+  listRelatedPackages,
+}));
 
 vi.mock("@app/queries/crypto", () => ({
   useFetchCryptoPolicySummary: () => ({
@@ -110,18 +120,22 @@ describe("CryptoList", { timeout: 15_000 }, () => {
   beforeEach(() => {
     mockAlgorithmResponse = mockAlgorithms;
     mockKeyResponse = mockKeys;
+    listRelatedPackages.mockReset();
   });
 
   afterEach(() => {
     window.history.replaceState({}, "", "/");
   });
 
-  const renderBrowserComponent = () =>
+  const renderComponent = (
+    Router: React.ComponentType<React.PropsWithChildren> = MemoryRouter,
+  ) =>
     render(
-      <BrowserRouter>
+      <Router>
         <CryptoList />
-      </BrowserRouter>,
+      </Router>,
     );
+  const renderBrowserComponent = () => renderComponent(BrowserRouter);
 
   const getLastAlgorithmCall = () => {
     const calls = (
@@ -151,13 +165,6 @@ describe("CryptoList", { timeout: 15_000 }, () => {
     fireEvent.change(input, { target: { value } });
     fireEvent.keyDown(input, { key: "Enter" });
   };
-
-  const renderComponent = () =>
-    render(
-      <MemoryRouter>
-        <CryptoList />
-      </MemoryRouter>,
-    );
 
   /** Verifies that the page title is rendered. */
   it("renders the page title", () => {
@@ -217,27 +224,35 @@ describe("CryptoList", { timeout: 15_000 }, () => {
     expect(screen.getAllByText("SBOMs").length).toBeGreaterThanOrEqual(1);
   });
 
-  /** Only a non-empty Packages result should offer navigation. */
-  it("links positive package counts and renders zero as plain text", () => {
+  it("links a package count only when that finding has a package PURL", () => {
+    const rsa = { ...mockAlgorithms[1]!, name: "RSA/SHA 256" };
     mockAlgorithmResponse = [
       mockAlgorithms[0]!,
-      { ...mockAlgorithms[1]!, name: "RSA/SHA 256", packages_count: 2 },
+      { ...rsa, packages_count: 2, has_package_purl: true },
+      {
+        ...rsa,
+        sbom_id: "other-sbom",
+        packages_count: 1,
+        has_package_purl: false,
+      },
     ];
     renderComponent();
 
-    const packagesCell = (name: string) =>
-      screen
-        .getByText(name)
-        .closest("tr")!
-        .querySelector<HTMLElement>('[data-label="Packages"]')!;
-    const empty = packagesCell("AES-256-GCM");
+    const empty = screen
+      .getByText("AES-256-GCM")
+      .closest("tr")!
+      .querySelector<HTMLElement>('[data-label="Packages"]')!;
     expect(empty).toHaveTextContent(/^0$/);
     expect(within(empty).queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "2 packages" })).toHaveAttribute(
+      "href",
+      "/packages?crypto=RSA%2FSHA%20256",
+    );
+    expect(screen.getByText("1 package")).toBeVisible();
     expect(
-      within(packagesCell("RSA/SHA 256")).getByRole("link", {
-        name: "2 packages",
-      }),
-    ).toHaveAttribute("href", "/packages?crypto=RSA%2FSHA%20256");
+      screen.queryByRole("link", { name: "1 package" }),
+    ).not.toBeInTheDocument();
+    expect(listRelatedPackages).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -389,11 +404,7 @@ describe("CryptoList", { timeout: 15_000 }, () => {
     const filters = encodeURIComponent(JSON.stringify({ "": ["rsa"] }));
     // URL params are written through document.location, so a real browser router is needed
     window.history.replaceState({}, "", `/?ck:filters=${filters}`);
-    render(
-      <BrowserRouter>
-        <CryptoList />
-      </BrowserRouter>,
-    );
+    renderBrowserComponent();
 
     const keysCalls = (
       fetchCryptoAlgorithmsSpy.mock.calls as [

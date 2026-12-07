@@ -16,6 +16,7 @@ import {
   getAlgorithmPrimitive,
   getAlgorithmUsage,
 } from "./algorithm-properties";
+import { AlgorithmPackageCount } from "./components/AlgorithmPackageCount";
 import type { CryptoAlgorithm } from "./crypto-context";
 import { CryptoSearchContext } from "./crypto-context";
 
@@ -189,17 +190,7 @@ export const CryptoTable: React.FC<CryptoTableProps> = ({
                           rowIndex,
                         })}
                       >
-                        {item.packages_count > 0 ? (
-                          <Link
-                            to={`/packages?crypto=${encodeURIComponent(item.name)}`}
-                          >
-                            {item.packages_count > 1
-                              ? `${item.packages_count} packages`
-                              : `${item.packages_count} package`}
-                          </Link>
-                        ) : (
-                          0
-                        )}
+                        <AlgorithmPackageCount algorithm={item} />
                       </Td>
                       <Td
                         width={10}
