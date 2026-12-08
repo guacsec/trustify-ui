@@ -74,6 +74,37 @@ export class Toolbar<
     );
   }
 
+  static async fromLocator<
+    TFilter extends Record<string, TFilterValue>,
+    const TKebabActions extends readonly string[] = [],
+  >(
+    page: Page,
+    toolbar: Locator,
+    filters: TFilter = {} as TFilter,
+    kebabActions?: {
+      buttonAriaLabel: string;
+      actions: TKebabActions;
+    },
+  ) {
+    await expect(toolbar).toBeVisible();
+
+    let kebabActionButton: Locator | null = null;
+    if (kebabActions?.buttonAriaLabel) {
+      kebabActionButton = page.getByRole("button", {
+        name: kebabActions.buttonAriaLabel,
+      });
+      await expect(kebabActionButton).toBeVisible();
+    }
+
+    return new Toolbar(
+      page,
+      toolbar,
+      filters,
+      kebabActions?.actions ?? [],
+      kebabActionButton,
+    );
+  }
+
   async applyFilter(filters: Partial<FilterValueType<TFilter>>) {
     for (const filterName of Object.keys(filters) as Array<TFilterName>) {
       const filterValue = filters[filterName];
