@@ -106,6 +106,11 @@ const getPackageRow = (name: string | RegExp) => {
   return { row, cells: within(row).getAllByRole("cell") };
 };
 
+const getDuplicateKeyWarnings = (calls: unknown[][]) =>
+  calls.filter(([message]) =>
+    String(message).includes("Encountered two children with the same key"),
+  );
+
 describe("RemediationReport", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -154,6 +159,42 @@ describe("RemediationReport", () => {
     // Then both packages appear in the table
     expect(screen.getByText("log4j-core")).toBeInTheDocument();
     expect(screen.getByText("commons-text")).toBeInTheDocument();
+  });
+
+  it("offers a single SBOM name filter for same-named SBOMs", async () => {
+    const consoleError = vi.spyOn(console, "error");
+    try {
+      mockedUseFetchRemediationReport.mockReturnValue(
+        makeHookResult({
+          report: {
+            ...sampleReport,
+            sboms: [
+              sampleReport.sboms[0]!,
+              { ...sampleReport.sboms[0]!, id: "sbom-id-2" },
+            ],
+            packages: [
+              sampleReport.packages[0]!,
+              { ...sampleReport.packages[1]!, found_in: ["sbom-id-2"] },
+            ],
+          },
+        }),
+      );
+      renderReport(`${REPORT_URL},sbom-id-2`);
+      fireEvent.click(screen.getByPlaceholderText("Filter by SBOM..."));
+
+      const options = await screen.findAllByRole("checkbox", {
+        name: "my-sbom.json",
+      });
+      expect(options).toHaveLength(1);
+      fireEvent.click(options[0]!);
+
+      expect(options[0]).toBeChecked();
+      expect(screen.getByText("log4j-core")).toBeInTheDocument();
+      expect(screen.getByText("commons-text")).toBeInTheDocument();
+      expect(getDuplicateKeyWarnings(consoleError.mock.calls)).toEqual([]);
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   it("renders filter toolbar for the packages table", () => {
@@ -379,6 +420,7 @@ describe("RemediationReport", () => {
 
   /** Verifies row identity survives source ordering and presentation changes. */
   it("keeps row identities stable across report refreshes and sorting", async () => {
+    const consoleError = vi.spyOn(console, "error");
     // Given distinct rows whose context arrays are intentionally unsorted.
     const report: RecommendReportResponse = {
       ...sampleReport,
@@ -401,8 +443,11 @@ describe("RemediationReport", () => {
     const originalReport = structuredClone(report);
     mockedUseFetchRemediationReport.mockReturnValue(makeHookResult({ report }));
     const { router } = renderReport();
-    const firstId = getPackageRow(/log4j-core/).row.id;
+    const originalFirstRow = getPackageRow(/log4j-core/).row;
+    const firstId = originalFirstRow.id;
     const secondId = getPackageRow(/commons-text/).row.id;
+    const firstLabel = within(originalFirstRow).getByText("other-sbom.json");
+    const secondLabel = within(originalFirstRow).getByText("my-sbom.json");
 
     // When sorting, then refreshing with reordered rows/sets and renamed SBOMs.
     const table = screen.getByRole("grid", {
@@ -433,11 +478,17 @@ describe("RemediationReport", () => {
 
     // Then identity stays with the same raw row, not its position or labels.
     const firstRow = getPackageRow(/log4j-core/).row;
+    expect(firstRow).toBe(originalFirstRow);
     expect(firstRow).toHaveTextContent("renamed-sbom.json");
+    const renamedLabels = within(firstRow).getAllByText("renamed-sbom.json");
+    expect(renamedLabels).toHaveLength(2);
+    expect(renamedLabels[0]).toBe(secondLabel);
+    expect(renamedLabels[1]).toBe(firstLabel);
     expect(firstRow.id).toBe(firstId);
     expect(getPackageRow(/commons-text/).row.id).toBe(secondId);
     expect(report).toEqual(originalReport);
     expect(refreshedReport).toEqual(originalRefreshedReport);
+    expect(getDuplicateKeyWarnings(consoleError.mock.calls)).toEqual([]);
   });
 
   /** Verifies malformed version escapes neither prevent rendering nor log errors. */

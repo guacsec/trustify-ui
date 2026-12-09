@@ -72,14 +72,11 @@ interface PackageRow {
   version: string;
   recommendedVersion: string;
   isApplied: boolean;
-  foundInNames: string[];
+  foundInIds: string[];
   vulnerabilities: string[];
 }
 
-const toPackageRows = (
-  packages: RecommendReportPackage[],
-  sbomNameById: Map<string, string>,
-): PackageRow[] => {
+const toPackageRows = (packages: RecommendReportPackage[]): PackageRow[] => {
   const occurrences = new Map<string, number>();
 
   return packages.map((pkg) => {
@@ -102,9 +99,7 @@ const toPackageRows = (
       version: extractVersion(pkg.purl),
       recommendedVersion: extractVersion(pkg.recommended_purl),
       isApplied: pkg.purl === pkg.recommended_purl,
-      foundInNames: (pkg.found_in ?? []).map(
-        (id) => sbomNameById.get(id) ?? id,
-      ),
+      foundInIds: pkg.found_in ?? [],
       vulnerabilities: pkg.vulnerabilities ?? [],
     };
   });
@@ -131,16 +126,19 @@ export const RemediationReport: React.FC = () => {
 
   const sbomNames = React.useMemo(
     () =>
-      (report?.sboms ?? [])
-        .filter((s) => s.addressable_packages > 0)
-        .map((s) => s.name)
-        .sort(),
+      [
+        ...new Set(
+          (report?.sboms ?? [])
+            .filter((s) => s.addressable_packages > 0)
+            .map((s) => s.name),
+        ),
+      ].sort(),
     [report],
   );
 
   const packageRows = React.useMemo(
-    () => toPackageRows(report?.packages ?? [], sbomNameById),
-    [report, sbomNameById],
+    () => toPackageRows(report?.packages ?? []),
+    [report],
   );
 
   const tableDataWithUiId = useWithUiId(packageRows, (d) => d.id);
@@ -176,7 +174,9 @@ export const RemediationReport: React.FC = () => {
           label: name,
         })),
         matcher: (filterValue: string, item: PackageRow) =>
-          item.foundInNames.includes(filterValue),
+          item.foundInIds.some(
+            (id) => (sbomNameById.get(id) ?? id) === filterValue,
+          ),
       },
       {
         categoryKey: "vulnerabilities",
@@ -544,14 +544,14 @@ export const RemediationReport: React.FC = () => {
                             </Td>
                             <Td {...getTdProps({ columnKey: "foundInNames" })}>
                               <div className="rr-report__app-labels">
-                                {item.foundInNames.map((name) => (
+                                {item.foundInIds.map((id) => (
                                   <Label
-                                    key={name}
+                                    key={id}
                                     isCompact
                                     color="grey"
                                     variant="outline"
                                   >
-                                    {name}
+                                    {sbomNameById.get(id) ?? id}
                                   </Label>
                                 ))}
                               </div>
