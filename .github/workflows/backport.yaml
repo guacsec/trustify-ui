@@ -1,0 +1,23 @@
+name: Backport
+
+on:
+  workflow_run:
+    workflows: [PR Closed]
+    types: [completed]
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  backport:
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    # Merge trustify-release-tools#64 first; refresh this pin if it changes.
+    uses: guacsec/trustify-release-tools/.github/workflows/backport-v2.yaml@f0e92f93c5b8bf13274737bcdac621eccdaed21a
+    with:
+      ignored_bot_user_id: 229904336
+    secrets:
+      TRUSTIFICATION_BOT_KEY: ${{ secrets.TRUSTIFICATION_BOT_KEY }}
