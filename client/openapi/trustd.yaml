@@ -7332,6 +7332,12 @@ components:
         properties:
           source:
             type: string
+    DocumentType:
+      type: string
+      description: The Trustify API resource a job imports.
+      enum:
+      - sbom
+      - advisory
     EnabledBy:
       type: object
       description: The correlation option which enabled a match, as it was when the evidence was extracted.
@@ -8198,6 +8204,12 @@ components:
         properties:
           http:
             $ref: '#/components/schemas/HttpImporter'
+      - type: object
+        required:
+        - trustify
+        properties:
+          trustify:
+            $ref: '#/components/schemas/TrustifyImporter'
     ImporterData:
       type: object
       required:
@@ -8504,6 +8516,27 @@ components:
               An explicit set of feed years to import. When non-empty, exactly these
               years are imported and `start_year` is ignored.
             uniqueItems: true
+    Oidc:
+      type: object
+      description: OIDC client credentials for authenticated importer requests.
+      required:
+      - issuerUrl
+      - clientId
+      - clientSecret
+      properties:
+        allowHttp:
+          type: boolean
+          description: |-
+            Allow a plain HTTP issuer. This is dangerous on untrusted networks because
+            client credentials and tokens can be intercepted and discovery can be tampered with.
+        clientId:
+          type: string
+        clientSecret:
+          $ref: '#/components/schemas/CredentialSource'
+          description: Prefer an environment or file credential reference for production.
+        issuerUrl:
+          type: string
+          format: uri
     OrganizationDetails:
       allOf:
       - $ref: '#/components/schemas/OrganizationHead'
@@ -11366,6 +11399,41 @@ components:
       - exact
       - major
       - minor
+    TrustifyImporter:
+      allOf:
+      - $ref: '#/components/schemas/CommonImporter'
+      - type: object
+        required:
+        - source
+        - type
+        properties:
+          oidc:
+            oneOf:
+            - $ref: '#/components/schemas/Oidc'
+              description: Client credentials for an authenticated source. The issuer must use HTTPS.
+            - type: 'null'
+          overlap:
+            type: string
+            description: A positive duration to recheck before the previous successful run. Defaults to one hour.
+            default: 1h
+          pageSize:
+            type: integer
+            format: int64
+            description: Maximum number of documents to request per page.
+            default: 100
+            minimum: 1
+          source:
+            type: string
+            format: uri
+            description: HTTPS URL of the source instance, including any deployment path prefix.
+          timeout:
+            type: string
+            description: A positive duration for source reads and OIDC requests. Defaults to 30 seconds.
+            default: 30s
+          type:
+            $ref: '#/components/schemas/DocumentType'
+            description: The kind of documents to import in this job.
+      description: Import original documents from another Trustify instance.
     Update:
       type: object
       description: |
