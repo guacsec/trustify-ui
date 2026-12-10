@@ -3,3 +3,4 @@ services:
     # On the small E2E dataset, compiling the SBOM severity query costs
     # more than executing it and can exceed the browser assertion timeout.
     command: ["postgres", "-c", "jit=off"]
+    shm_size: 256mb
