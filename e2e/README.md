@@ -7,6 +7,9 @@
 
 ## Running the Tests
 
+> [!WARNING]
+> Some tests may trigger duplicate data warnings, which is expected. More details at: https://github.com/guacsec/trustify-ui/issues/1485#issuecomment-7620767018
+
 - Install dependencies:
 
   ```shell
