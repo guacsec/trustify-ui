@@ -1,7 +1,7 @@
 ######################################################################
 # UI
 ######################################################################
-FROM registry.access.redhat.com/ubi9/nodejs-22:latest AS ui-source
+FROM registry.access.redhat.com/ubi10/nodejs-24:latest AS ui-source
 USER 1001
 COPY --chown=1001 . .
 RUN \
@@ -14,7 +14,7 @@ RUN \
 ######################################################################
 # Prepare server
 ######################################################################
-FROM registry.access.redhat.com/ubi9/ubi:latest AS server-source
+FROM registry.access.redhat.com/ubi10/ubi:latest AS server-source
 ARG server_branch="main"
 ARG server_commit
 
@@ -26,7 +26,7 @@ RUN sed -i 's/trustify-ui = { git = "https:\/\/github.com\/guacsec\/trustify-ui.
 ######################################################################
 # Build server
 ######################################################################
-FROM registry.access.redhat.com/ubi9/ubi:latest AS server-builder
+FROM registry.access.redhat.com/ubi10/ubi:latest AS server-builder
 
 # Dependencies
 RUN dnf install -y openssl-devel gcc
