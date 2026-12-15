@@ -15,6 +15,11 @@ export class Pagination {
     return new Pagination(page, pagination);
   }
 
+  static async fromLocator(page: Page, pagination: Locator) {
+    await expect(pagination).toBeVisible();
+    return new Pagination(page, pagination);
+  }
+
   getFirstPageButton() {
     return this._pagination.locator("button[data-action='first']");
   }
