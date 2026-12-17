@@ -161,25 +161,47 @@ describe("RemediationReport", () => {
     expect(screen.getByText("commons-text")).toBeInTheDocument();
   });
 
-  it("offers a single SBOM name filter for same-named SBOMs", async () => {
+  it("uses one SBOM name filter option to keep only packages from matching SBOMs", async () => {
     const consoleError = vi.spyOn(console, "error");
     try {
       mockedUseFetchRemediationReport.mockReturnValue(
         makeHookResult({
           report: {
             ...sampleReport,
+            impact_summary: {
+              sboms_with_recommendations: 3,
+              addressable_packages: 3,
+            },
             sboms: [
-              sampleReport.sboms[0]!,
-              { ...sampleReport.sboms[0]!, id: "sbom-id-2" },
+              { ...sampleReport.sboms[0]!, addressable_packages: 1 },
+              {
+                ...sampleReport.sboms[0]!,
+                id: "sbom-id-2",
+                addressable_packages: 1,
+              },
+              {
+                id: "sbom-id-3",
+                name: "other-sbom.json",
+                addressable_packages: 1,
+                vulnerability_count: 1,
+              },
             ],
             packages: [
               sampleReport.packages[0]!,
               { ...sampleReport.packages[1]!, found_in: ["sbom-id-2"] },
+              {
+                purl: "pkg:maven/org.example/commons-io@2.6",
+                recommended_purl: "pkg:maven/com.vendor/commons-io@2.7",
+                vulnerabilities: ["CVE-2021-29425"],
+                found_in: ["sbom-id-3"],
+                advisory_id: null,
+              },
             ],
           },
         }),
       );
-      renderReport(`${REPORT_URL},sbom-id-2`);
+      renderReport(`${REPORT_URL},sbom-id-2,sbom-id-3`);
+      expect(screen.getByText("commons-io")).toBeInTheDocument();
       fireEvent.click(screen.getByPlaceholderText("Filter by SBOM..."));
 
       const options = await screen.findAllByRole("checkbox", {
@@ -191,6 +213,7 @@ describe("RemediationReport", () => {
       expect(options[0]).toBeChecked();
       expect(screen.getByText("log4j-core")).toBeInTheDocument();
       expect(screen.getByText("commons-text")).toBeInTheDocument();
+      expect(screen.queryByText("commons-io")).not.toBeInTheDocument();
       expect(getDuplicateKeyWarnings(consoleError.mock.calls)).toEqual([]);
     } finally {
       consoleError.mockRestore();
