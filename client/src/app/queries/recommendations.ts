@@ -73,6 +73,14 @@ export interface ReportLimitError {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+const getNonEmptyString = (value: unknown): string | undefined => {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+};
+
 /** Classify HTTP 413 remediation report limit errors from ErrorInformation payloads. */
 export const getReportLimitError = (
   error: AxiosError | null,
@@ -84,11 +92,9 @@ export const getReportLimitError = (
   const data = error.response.data;
   const errorCode =
     isRecord(data) && typeof data.error === "string" ? data.error : undefined;
-  const rawMessage =
-    isRecord(data) && typeof data.message === "string"
-      ? data.message.trim()
-      : "";
-  const message = rawMessage.length > 0 ? rawMessage : undefined;
+  const message = isRecord(data)
+    ? (getNonEmptyString(data.message) ?? getNonEmptyString(data.details))
+    : undefined;
 
   switch (errorCode) {
     case "package_limit_exceeded":

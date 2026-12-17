@@ -129,6 +129,59 @@ describe("getReportLimitError", () => {
       message: undefined,
     });
   });
+
+  it("falls back to ErrorInformation details when message is missing or blank", () => {
+    expect(
+      getReportLimitError(
+        makeAxiosError(413, {
+          error: "candidate_limit_exceeded",
+          details: "Candidate targets (25000) exceed maximum (20000)",
+        }),
+      ),
+    ).toEqual({
+      reason: "candidate",
+      message: "Candidate targets (25000) exceed maximum (20000)",
+    });
+
+    expect(
+      getReportLimitError(
+        makeAxiosError(413, {
+          error: "package_limit_exceeded",
+          message: "   ",
+          details: "  Total packages (12500) exceeds maximum (10000).  ",
+        }),
+      ),
+    ).toEqual({
+      reason: "package",
+      message: "Total packages (12500) exceeds maximum (10000).",
+    });
+
+    expect(
+      getReportLimitError(
+        makeAxiosError(413, {
+          error: "package_limit_exceeded",
+          message: "Primary message",
+          details: "Secondary details",
+        }),
+      ),
+    ).toEqual({
+      reason: "package",
+      message: "Primary message",
+    });
+
+    expect(
+      getReportLimitError(
+        makeAxiosError(413, {
+          error: "candidate_limit_exceeded",
+          message: "   ",
+          details: "   ",
+        }),
+      ),
+    ).toEqual({
+      reason: "candidate",
+      message: undefined,
+    });
+  });
 });
 
 describe("useFetchRemediationReport", () => {
