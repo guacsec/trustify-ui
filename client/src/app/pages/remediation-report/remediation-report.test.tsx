@@ -77,7 +77,7 @@ const makeHookResult = (
   report: sampleReport,
   isFetching: false,
   fetchError: null,
-  isLimitExceeded: false,
+  limitError: null,
   ...overrides,
 });
 
@@ -499,20 +499,123 @@ describe("RemediationReport", () => {
     expect(screen.getByText("applied-pkg")).toBeInTheDocument();
   });
 
-  it("shows a limit-exceeded error when the server returns 413", () => {
-    // Given the server rejected the request because too many purls were sent
+  it("shows package-limit advice for multiple SBOMs when package limit is exceeded", () => {
+    // Given the server rejected multiple SBOMs for exceeding the package limit
     mockedUseFetchRemediationReport.mockReturnValue(
       makeHookResult({
         report: null,
-        isLimitExceeded: true,
+        limitError: {
+          reason: "package",
+          message: "Total packages (12500) exceeds maximum (10000).",
+        },
         fetchError: { message: "413", response: { status: 413 } } as never,
       }),
     );
-    renderReport();
+    renderReport("/sboms/remediation-report?ids=sbom-id-1,sbom-id-2");
 
-    // Then a clear error message is shown
+    // Then package-limit guidance and server detail are shown
     expect(screen.getByText(/Package limit exceeded/i)).toBeInTheDocument();
     expect(screen.getByText(/Select fewer SBOMs/i)).toBeInTheDocument();
+    expect(
+      screen.getByText("Total packages (12500) exceeds maximum (10000)."),
+    ).toBeInTheDocument();
+  });
+
+  it("omits selecting fewer SBOMs when a single SBOM exceeds the package limit", () => {
+    // Given a single SBOM exceeded the package limit
+    mockedUseFetchRemediationReport.mockReturnValue(
+      makeHookResult({
+        report: null,
+        limitError: {
+          reason: "package",
+          message: "Total packages (10001) exceeds maximum (10000).",
+        },
+        fetchError: { message: "413", response: { status: 413 } } as never,
+      }),
+    );
+    renderReport("/sboms/remediation-report?ids=sbom-id-1");
+
+    // Then it reports the package limit without impossible multi-SBOM advice
+    expect(screen.getByText(/Package limit exceeded/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Select fewer SBOMs/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Contact your administrator/i)).toBeInTheDocument();
+  });
+
+  it("shows candidate-limit advice instead of package-limit advice when candidate evaluations exceed their limit", () => {
+    // Given the server returned 413 due to candidate evaluations, not package count
+    mockedUseFetchRemediationReport.mockReturnValue(
+      makeHookResult({
+        report: null,
+        limitError: {
+          reason: "candidate",
+          message:
+            "Remediation report candidate targets exceed maximum (20000)",
+        },
+        fetchError: { message: "413", response: { status: 413 } } as never,
+      }),
+    );
+    renderReport("/sboms/remediation-report?ids=sbom-id-1,sbom-id-2");
+
+    // Then candidate-limit guidance is shown rather than package-count advice
+    expect(
+      screen.getByText(/Candidate evaluation limit exceeded/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Package limit exceeded/i),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/too many packages/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/remediation candidate evaluations/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Remediation report candidate targets exceed maximum (20000)",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("omits selecting fewer SBOMs when a single SBOM exceeds the candidate limit", () => {
+    // Given a single SBOM exceeded the candidate evaluation limit
+    mockedUseFetchRemediationReport.mockReturnValue(
+      makeHookResult({
+        report: null,
+        limitError: {
+          reason: "candidate",
+          message:
+            "Remediation report candidate targets exceed maximum (20000)",
+        },
+        fetchError: { message: "413", response: { status: 413 } } as never,
+      }),
+    );
+    renderReport("/sboms/remediation-report?ids=sbom-id-1");
+
+    // Then it reports the candidate limit without impossible multi-SBOM advice
+    expect(
+      screen.getByText(/Candidate evaluation limit exceeded/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/selecting fewer SBOMs/i),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/Contact your administrator/i)).toBeInTheDocument();
+  });
+
+  it("shows generic report-limit guidance for unrecognized 413 responses", () => {
+    // Given a 413 response without a recognized limit error code
+    mockedUseFetchRemediationReport.mockReturnValue(
+      makeHookResult({
+        report: null,
+        limitError: { reason: "unknown" },
+        fetchError: { message: "413", response: { status: 413 } } as never,
+      }),
+    );
+    renderReport("/sboms/remediation-report?ids=sbom-id-1,sbom-id-2");
+
+    // Then a generic report-limit alert is shown without misattributing to packages
+    expect(screen.getByText(/Report limit exceeded/i)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Package limit exceeded/i),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/too many packages/i)).not.toBeInTheDocument();
   });
 
   it("shows a warning when no SBOMs are selected", () => {
