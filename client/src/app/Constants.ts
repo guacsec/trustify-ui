@@ -1,13 +1,14 @@
 import type { AxiosError } from "axios";
-import type { AdvisorySummary, SbomSummary } from "./client";
+import type { AdvisoryHead, AdvisorySummary, SbomHead } from "./client";
 import ENV from "./env";
 
 export const FILTER_TEXT_CATEGORY_KEY = "";
 export const FILTER_NULL_VALUE = "\0";
 
+export const MAX_ITEMS_PER_PAGE = 1000;
+
 export const RENDER_DATE_FORMAT = "MMM DD, YYYY";
 export const RENDER_DATETIME_FORMAT = "MMM DD, YYYY | HH:mm:ss";
-export const FILTER_DATE_FORMAT = "YYYY-MM-DD";
 
 export const DEFAULT_REFETCH_INTERVAL = 5000;
 
@@ -33,18 +34,13 @@ export const TablePersistenceKeyPrefixes = {
   sboms_by_package: "sbk",
   packages: "pk",
   licenses: "li",
+  cryptography: "cr",
+  cryptoKeys: "ck",
   models: "mo",
 };
 
-// URL param prefixes: should be short, must be unique for each table that uses one
-export enum TableURLParamKeyPrefix {
-  repositories = "r",
-  tags = "t",
-}
-
 export const isAuthRequired = ENV.AUTH_REQUIRED !== "false";
 export const isAuthServerEmbedded = ENV.OIDC_SERVER_IS_EMBEDDED === "true";
-export const uploadLimit = "500m";
 
 /**
  * The name of the client generated id field inserted in a object marked with mixin type
@@ -66,7 +62,7 @@ export const ANSICOLOR = {
   red: "\x1b[31m",
 };
 
-export const sbomDeleteDialogProps = (sbom?: SbomSummary | null) => ({
+export const sbomDeleteDialogProps = (sbom?: SbomHead | null) => ({
   title: "Permanently delete SBOM?",
   message: `This action permanently deletes the ${sbom?.name} SBOM.`,
 });
@@ -78,18 +74,13 @@ export const advisoryDeleteDialogProps = (
   message: `This action permanently deletes the ${advisory?.document_id} Advisory.`,
 });
 
-export const groupDeleteDialogProps = (group?: { name?: string } | null) => ({
-  title: "Permanently delete Group?",
-  message: `This action permanently deletes the ${group?.name} group.`,
-});
-
-export const sbomDeletedSuccessMessage = (sbom: SbomSummary) =>
+export const sbomDeletedSuccessMessage = (sbom: SbomHead) =>
   `The SBOM ${sbom.name} was deleted`;
 
 export const sbomDeletedErrorMessage = (_error: AxiosError) =>
   "Error occurred while deleting the SBOM";
 
-export const advisoryDeletedSuccessMessage = (sbom: AdvisorySummary) =>
+export const advisoryDeletedSuccessMessage = (sbom: AdvisoryHead) =>
   `The Advisory ${sbom.document_id} was deleted`;
 
 export const advisoryDeletedErrorMessage = (_error: AxiosError) =>

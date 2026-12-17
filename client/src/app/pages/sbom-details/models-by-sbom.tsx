@@ -17,6 +17,10 @@ import {
 import text from "@patternfly/react-styles/css/utilities/Text/text";
 
 import type { SbomModel } from "@app/client";
+import {
+  AIModelDetails,
+  getModelProperties,
+} from "@app/components/AIModelDetails";
 import { ConditionalDataListBody } from "@app/components/DataListControls";
 import { FilterToolbar, FilterType } from "@app/components/FilterToolbar";
 import { PageDrawerContent } from "@app/components/PageDrawerContext";
@@ -28,8 +32,7 @@ import {
   useTableControlState,
 } from "@app/hooks/table-controls";
 import { useFetchModelsBySbomId } from "@app/queries/sboms";
-
-import { getModelProperties, ModelDetailDrawer } from "./model-detail-drawer";
+import { decodePurl } from "@app/utils/utils";
 
 interface ModelsProps {
   sbomId: string;
@@ -61,12 +64,12 @@ export const ModelsBySbom: React.FC<ModelsProps> = ({ sbomId }) => {
     result: { data: models, total: totalItemCount },
     isFetching,
     fetchError,
-  } = useFetchModelsBySbomId(
-    sbomId,
-    getHubRequestParams({
+  } = useFetchModelsBySbomId(sbomId, {
+    ...getHubRequestParams({
       ...tableControlState,
     }),
-  );
+    total: true,
+  });
 
   const tableControls = useTableControlProps({
     ...tableControlState,
@@ -104,7 +107,7 @@ export const ModelsBySbom: React.FC<ModelsProps> = ({ sbomId }) => {
       <ConditionalDataListBody
         isLoading={isFetching}
         isError={!!fetchError}
-        isNoData={totalItemCount === 0}
+        isNoData={currentPageItems.length === 0}
         noDataEmptyState={
           <Content component="p">No models found for this SBOM.</Content>
         }
@@ -137,7 +140,9 @@ export const ModelsBySbom: React.FC<ModelsProps> = ({ sbomId }) => {
                           </FlexItem>
                           <FlexItem>
                             <small>
-                              {model?.purls.map((e) => e.purl).join(",")}
+                              {model?.purls
+                                .map((e) => decodePurl(e.purl))
+                                .join(",")}
                             </small>
                           </FlexItem>
                           <FlexItem>
@@ -187,7 +192,7 @@ export const ModelsBySbom: React.FC<ModelsProps> = ({ sbomId }) => {
         header={<Content component="h2">{selectedModel?.name}</Content>}
         pageKey="sbom-details-models"
       >
-        {selectedModel && <ModelDetailDrawer model={selectedModel} />}
+        {selectedModel && <AIModelDetails model={selectedModel} />}
       </PageDrawerContent>
     </>
   );

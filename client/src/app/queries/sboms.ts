@@ -1,7 +1,6 @@
 import {
   keepPreviousData,
   useMutation,
-  useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -15,18 +14,16 @@ import {
   type IngestResult,
   type Labels,
   type SbomHead,
-  type SbomSummary,
-  bulkUpdateSbomGroupAssignments,
+  patchSbomGroupAssignments,
   deleteSbom,
-  downloadSbom,
   getSbom,
   getSbomAdvisories,
   listAllLicenseIds,
   listModels,
   listRelatedSboms,
   listSbomLabels,
+  listSboms,
   updateSbomLabels,
-  v2ListSboms,
 } from "@app/client";
 import { useUpload } from "@app/hooks/useUpload";
 
@@ -62,21 +59,33 @@ export const useFetchSBOMs = (
   params: HubRequestParams = {},
   labels: Label[] = [],
   disableQuery = false,
+  advisories = false,
+  cryptoAlgorithms?: string[],
 ) => {
-  const { q, ...rest } = requestParamsQuery(params);
   const labelQuery = labelRequestParamsQuery(labels);
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: [SBOMsQueryKey, groupId, params, labelQuery],
-    queryFn: () =>
-      v2ListSboms({
+    queryKey: [
+      SBOMsQueryKey,
+      groupId,
+      params,
+      labelQuery,
+      advisories,
+      cryptoAlgorithms,
+    ],
+    queryFn: () => {
+      const { q, ...rest } = requestParamsQuery(params);
+      return listSboms({
         client,
         query: {
           ...rest,
           group: groupId ? [groupId] : [],
           q: [q, labelQuery].filter((e) => e).join("&"),
+          advisories,
+          ...(cryptoAlgorithms?.length ? { crypto: cryptoAlgorithms } : {}),
         },
-      }),
+      });
+    },
     enabled: !disableQuery,
   });
   return {
@@ -93,11 +102,8 @@ export const useFetchSBOMs = (
 
 export const sbomByIdQueryOptions = (id: string | undefined) => ({
   queryKey: [SBOMsQueryKey, id] as const,
-  queryFn: () => {
-    return id === undefined
-      ? Promise.resolve(undefined)
-      : getSbom({ client, path: { id: id } });
-  },
+  queryFn: () => getSbom({ client, path: { id: id! } }),
+  enabled: !!id,
 });
 
 export const useFetchSBOMById = (
@@ -120,12 +126,12 @@ export const useFetchSBOMById = (
 };
 
 export const useDeleteSbomMutation = (
-  onSuccess: (sbom: SbomSummary) => void,
+  onSuccess: (sbom: SbomHead) => void,
   onError: (err: AxiosError) => void,
 ) => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (sbom: SbomSummary) => {
+    mutationFn: async (sbom: SbomHead) => {
       await deleteSbom({ client, path: { id: sbom.id } });
     },
     onSuccess: async (_, sbom) => {
@@ -139,20 +145,6 @@ export const useDeleteSbomMutation = (
       await queryClient.invalidateQueries({ queryKey: [SBOMsQueryKey] });
     },
   });
-};
-
-export const useFetchSBOMSourceById = (key: string) => {
-  const { data, isLoading, error } = useQuery({
-    queryKey: [SBOMsQueryKey, key, "source"],
-    queryFn: () => downloadSbom({ client, path: { key } }),
-    enabled: key !== undefined,
-  });
-
-  return {
-    source: data,
-    isFetching: isLoading,
-    fetchError: error as AxiosError | null,
-  };
 };
 
 export const useUploadSBOM = () => {
@@ -223,6 +215,7 @@ export const useFetchSbomsAdvisory = (sbomId: string) => {
       return getSbomAdvisories({
         client,
         path: { id: sbomId },
+        query: { include_resolved: true },
       });
     },
   });
@@ -231,28 +224,6 @@ export const useFetchSbomsAdvisory = (sbomId: string) => {
     advisories: data?.data || [],
     isFetching: isLoading,
     fetchError: error as AxiosError | null,
-  };
-};
-
-export const useFetchSbomsAdvisoryBatch = (sbomIds: string[]) => {
-  const userQueries = useQueries({
-    queries: sbomIds.map((sbomId) => {
-      return {
-        queryKey: [SBOMsQueryKey, sbomId, "advisory"],
-        queryFn: () => {
-          return getSbomAdvisories({
-            client,
-            path: { id: sbomId },
-          });
-        },
-      };
-    }),
-  });
-
-  return {
-    advisories: userQueries.map(({ data }) => data?.data || []),
-    isFetching: userQueries.some(({ isLoading }) => isLoading),
-    fetchError: userQueries.map(({ error }) => error as AxiosError | null),
   };
 };
 
@@ -308,11 +279,11 @@ export const useAddSBOMsToGroupsMutation = (
   return useMutation({
     mutationFn: async (payload: { group: Group; sboms: SbomHead[] }) => {
       const { sboms, group } = payload;
-      const response = await bulkUpdateSbomGroupAssignments({
+      const response = await patchSbomGroupAssignments({
         client,
         body: {
-          group_ids: [group.id],
           sbom_ids: sboms.map((e) => e.id),
+          add: [group.id],
         },
       });
       return response.data;
@@ -320,6 +291,33 @@ export const useAddSBOMsToGroupsMutation = (
     onSuccess: async (_response, payload) => {
       await queryClient.invalidateQueries({
         queryKey: [SBOMsQueryKey, payload.group.id],
+      });
+      onSuccess(payload);
+    },
+    onError: onError,
+  });
+};
+
+export const useRemoveSBOMFromGroupMutation = (
+  onSuccess: (payload: { groupId: string; sbom: SbomHead }) => void,
+  onError: (err: AxiosError) => void,
+) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { groupId: string; sbom: SbomHead }) => {
+      const { sbom, groupId } = payload;
+      const response = await patchSbomGroupAssignments({
+        client,
+        body: {
+          sbom_ids: [sbom.id],
+          remove: [groupId],
+        },
+      });
+      return response.data;
+    },
+    onSuccess: async (_response, payload) => {
+      await queryClient.invalidateQueries({
+        queryKey: [SBOMsQueryKey, payload.groupId],
       });
       onSuccess(payload);
     },

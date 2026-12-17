@@ -1,4 +1,5 @@
 import { expect, test } from "../fixtures";
+import { decodeAnalysisItemPurls } from "../helpers/general-helpers";
 
 // Effectively tests TC-2052 / TC-2053 - Denote image index to arch image variants relationship.
 
@@ -17,10 +18,10 @@ test("Variant of / CDX / Binary image has ancestors that include index image / G
   const urlEncodedBinaryImagePurl = encodeURIComponent(cdxBinaryImagePurl);
 
   const response = await axios.get(
-    `/api/v2/analysis/component/${urlEncodedBinaryImagePurl}?ancestors=10`,
+    `/api/v3/analysis/component/${urlEncodedBinaryImagePurl}?ancestors=10`,
   );
 
-  expect(response.data.items).toEqual(
+  expect(response.data.items.map(decodeAnalysisItemPurls)).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         purl: expect.arrayContaining([cdxBinaryImagePurl]),
@@ -41,10 +42,10 @@ test("Variant of / CDX / Index image has descendants that include binary image /
   const urlEncodedIndexImagePurl = encodeURIComponent(cdxIndexImagePurl);
 
   const response = await axios.get(
-    `/api/v2/analysis/component/${urlEncodedIndexImagePurl}?descendants=10`,
+    `/api/v3/analysis/component/${urlEncodedIndexImagePurl}?descendants=10`,
   );
 
-  expect(response.data.items).toEqual(
+  expect(response.data.items.map(decodeAnalysisItemPurls)).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         purl: expect.arrayContaining([cdxIndexImagePurl]),
@@ -65,10 +66,10 @@ test("Variant of / SPDX / Binary image has ancestors that include index image / 
   const urlEncodedBinaryImagePurl = encodeURIComponent(spdxBinaryImagePurl);
 
   const response = await axios.get(
-    `/api/v2/analysis/component/${urlEncodedBinaryImagePurl}?ancestors=10`,
+    `/api/v3/analysis/component/${urlEncodedBinaryImagePurl}?ancestors=10`,
   );
 
-  expect(response.data.items).toEqual(
+  expect(response.data.items.map(decodeAnalysisItemPurls)).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         purl: expect.arrayContaining([spdxBinaryImagePurl]),
@@ -89,10 +90,10 @@ test("Variant of / SPDX / Index image has descendants that include binary image 
   const urlEncodedIndexImagePurl = encodeURIComponent(spdxIndexImagePurl);
 
   const response = await axios.get(
-    `/api/v2/analysis/component/${urlEncodedIndexImagePurl}?descendants=10`,
+    `/api/v3/analysis/component/${urlEncodedIndexImagePurl}?descendants=10`,
   );
 
-  expect(response.data.items).toEqual(
+  expect(response.data.items.map(decodeAnalysisItemPurls)).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         purl: expect.arrayContaining([spdxIndexImagePurl]),

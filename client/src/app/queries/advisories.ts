@@ -10,9 +10,9 @@ import type { HubRequestParams, Label } from "@app/api/models";
 import { client } from "@app/axios-config/apiInit";
 import {
   type AdvisoryDetails,
+  AdvisoryHead,
   type Labels,
   deleteAdvisory,
-  downloadAdvisory,
   getAdvisory,
   listAdvisories,
   listAdvisoryLabels,
@@ -26,14 +26,7 @@ import {
 } from "@app/hooks/table-controls";
 import { useUpload } from "@app/hooks/useUpload";
 
-export interface IAdvisoriesQueryParams {
-  filterText?: string;
-  offset?: number;
-  limit?: number;
-  sort_by?: string;
-}
-
-export const AdvisoriesQueryKey = "advisories";
+const AdvisoriesQueryKey = "advisories";
 
 export const useFetchAdvisoryLabels = (filterText: string) => {
   const { data, isLoading, error, refetch } = useQuery({
@@ -60,12 +53,12 @@ export const useFetchAdvisories = (
   labels: Label[] = [],
   disableQuery = false,
 ) => {
-  const { q, ...rest } = requestParamsQuery(params);
   const labelQuery = labelRequestParamsQuery(labels);
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: [AdvisoriesQueryKey, params, labelQuery],
     queryFn: () => {
+      const { q, ...rest } = requestParamsQuery(params);
       return listAdvisories({
         client,
         query: {
@@ -107,17 +100,16 @@ export const useFetchAdvisoryById = (id: string) => {
 };
 
 export const useDeleteAdvisoryMutation = (
-  onSuccess: (payload: AdvisoryDetails, id: string) => void,
+  onSuccess: (payload: AdvisoryHead) => void,
   onError: (err: AxiosError) => void,
 ) => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (id: string) => {
-      const response = await deleteAdvisory({ client, path: { key: id } });
-      return response.data as AdvisoryDetails;
+    mutationFn: async (payload: AdvisoryHead) => {
+      await deleteAdvisory({ client, path: { key: payload.uuid } });
     },
-    onSuccess: async (response, id) => {
-      onSuccess(response, id);
+    onSuccess: async (_response, payload) => {
+      onSuccess(payload);
       await queryClient.invalidateQueries({ queryKey: [AdvisoriesQueryKey] });
     },
     onError: async (err: AxiosError) => {
@@ -125,20 +117,6 @@ export const useDeleteAdvisoryMutation = (
       await queryClient.invalidateQueries({ queryKey: [AdvisoriesQueryKey] });
     },
   });
-};
-
-export const useFetchAdvisorySourceById = (id: string) => {
-  const { data, isLoading, error } = useQuery({
-    queryKey: [AdvisoriesQueryKey, id, "source"],
-    queryFn: () => downloadAdvisory({ client, path: { key: id } }),
-    enabled: !!id,
-  });
-
-  return {
-    source: data,
-    isFetching: isLoading,
-    fetchError: error as AxiosError | null,
-  };
 };
 
 export const useUploadAdvisory = () => {

@@ -2,10 +2,13 @@
 
 ## Requirements
 
-- NodeJS 22
+- NodeJS 24
 - A running instance of Trustify
 
 ## Running the Tests
+
+> [!WARNING]
+> Some tests may trigger duplicate data warnings, which is expected. More details at: https://github.com/guacsec/trustify-ui/issues/1485#issuecomment-7620767018
 
 - Install dependencies:
 
@@ -27,6 +30,20 @@
 
 - For other methods and operating systems, see [Developing tests](DEVELOPING.md)
 
+## Diagnosing SBOM list failures in CI
+
+The E2E and coverage workflows disable PostgreSQL JIT for the stock test
+database only. Custom database images keep their own startup settings.
+On the seeded dataset, JIT compilation of the advisory-count query can take
+longer than Playwright's table assertion. To use the same settings locally,
+start a disposable stack with
+`docker compose -f docker-compose.yaml -f e2e/etc/compose.ci-db.yaml up -d`.
+
+After ingestion, the E2E workflow checks the same first page the browser
+loads, including advisory counts. To run that check locally, set `CHECK_SEEDED_SBOM_LIST=true`
+against the disposable database. If it fails, compare the logged request
+with `advisories=false` on the same data before changing a browser timeout.
+
 ## Environment Variables
 
 General:
@@ -40,7 +57,7 @@ For UI tests:
 
 | Variable                 | Default Value         | Description                              |
 |--------------------------|-----------------------|------------------------------------------|
-| TRUSTIFY_UI_URL          | http://localhost:3000 | The UI URL                               |
+| TRUSTIFY_UI_URL          | http://localhost:8080 | The UI URL served by the embedded Trustify backend (use :3000 for Vite development) |
 | AUTH_REQUIRED            | true                  | Whether or not auth is enabled in the UI |
 | PLAYWRIGHT_AUTH_USER     | admin                 | User name to be used when authenticating |
 | PLAYWRIGHT_AUTH_PASSWORD | admin                 | Password to be used when authenticating  |

@@ -7,7 +7,6 @@ export class Table<
   private readonly _page: Page;
   readonly _table: Locator;
   readonly _columns: TColumns;
-  // biome-ignore lint/correctness/noUnusedPrivateClassMembers: allowed
   private readonly _actions: TActions;
 
   private constructor(
@@ -71,7 +70,7 @@ export class Table<
 
   async expandCell(columnName: TColumns[number], rowIndex: number) {
     const column = await this.getColumn(columnName);
-    await column.nth(rowIndex).click();
+    await column.nth(rowIndex).getByRole("button").click();
 
     const expandedCell = column.nth(rowIndex + 1);
     await expect(expandedCell).toBeVisible();

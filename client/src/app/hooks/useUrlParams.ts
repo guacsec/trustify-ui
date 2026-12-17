@@ -69,13 +69,10 @@ export const useUrlParams = <
     serializedParams: TSerializedParams<TURLParamKey>,
   ): TSerializedParams<TPrefixedURLParamKey> =>
     persistenceKeyPrefix
-      ? objectKeys(serializedParams).reduce(
-          (obj, key) => {
-            obj[withPrefix(key)] = serializedParams[key];
-            return obj;
-          },
-          {} as TSerializedParams<TPrefixedURLParamKey>,
-        )
+      ? objectKeys(serializedParams).reduce((obj, key) => {
+          obj[withPrefix(key)] = serializedParams[key];
+          return obj;
+        }, {} as TSerializedParams<TPrefixedURLParamKey>)
       : (serializedParams as TSerializedParams<TPrefixedURLParamKey>);
 
   const setParams = (newParams: Partial<TDeserializedParams>) => {
@@ -105,18 +102,14 @@ export const useUrlParams = <
   let allParamsEmpty = true;
   let params: TDeserializedParams = defaultValue;
   if (isEnabled) {
-    const serializedParams = keys.reduce(
-      (obj, key) => {
-        obj[key] = urlParams.get(withPrefix(key));
-        return obj;
-      },
-      {} as TSerializedParams<TURLParamKey>,
-    );
+    const serializedParams = keys.reduce((obj, key) => {
+      obj[key] = urlParams.get(withPrefix(key));
+      return obj;
+    }, {} as TSerializedParams<TURLParamKey>);
     allParamsEmpty = keys.every((key) => !serializedParams[key]);
     params = allParamsEmpty ? defaultValue : deserialize(serializedParams);
   }
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: allowed
   React.useEffect(() => {
     if (allParamsEmpty) setParams(defaultValue);
     // Leaving this rule enabled results in a cascade of unnecessary useCallbacks:
@@ -132,24 +125,21 @@ export const trimAndStringifyUrlParams = <TPrefixedURLParamKey extends string>({
   existingSearchParams?: URLSearchParams;
   newPrefixedSerializedParams: TSerializedParams<TPrefixedURLParamKey>;
 }) => {
-  const existingPrefixedSerializedParams =
-    Object.fromEntries(existingSearchParams);
+  // Start from a copy of the existing params so that unrelated params which are repeated
+  // (e.g. `?crypto=AES&crypto=RSA`) keep all of their values.
+  const newParams = new URLSearchParams(existingSearchParams);
   for (const key of objectKeys(newPrefixedSerializedParams)) {
+    const value = newPrefixedSerializedParams[key];
     // Returning undefined for a property from serialize should result in it being omitted from the partial update.
-    if (newPrefixedSerializedParams[key] === undefined) {
-      delete newPrefixedSerializedParams[key];
-    }
+    if (value === undefined) continue;
     // Returning null for a property from serialize should result in it being removed from the URL.
-    if (newPrefixedSerializedParams[key] === null) {
-      delete newPrefixedSerializedParams[key];
-      delete existingPrefixedSerializedParams[key];
+    if (value === null) {
+      newParams.delete(key);
+    } else {
+      // Replaces all the existing values of this param.
+      newParams.set(key, value);
     }
   }
-
-  const newParams = new URLSearchParams({
-    ...existingPrefixedSerializedParams,
-    ...newPrefixedSerializedParams,
-  });
   newParams.sort();
   return newParams.toString();
 };

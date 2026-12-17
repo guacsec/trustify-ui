@@ -75,7 +75,7 @@ export const SelectFilterControl = <TItem, TFilterCategoryKey extends string>({
   const toggle = (toggleRef: React.Ref<MenuToggleElement>) => {
     let displayText = "Any";
     if (filterValue && filterValue.length > 0) {
-      const selectedKey = filterValue[0];
+      const selectedKey = filterValue[0]!;
       const selectedDisplayValue = getOptionFromOptionValue(selectedKey)?.label;
       displayText = selectedDisplayValue ? selectedDisplayValue : selectedKey;
     }
@@ -124,8 +124,8 @@ export const SelectFilterControl = <TItem, TFilterCategoryKey extends string>({
             const isSelected = filterValue?.includes(value);
             return (
               <SelectOption
-                {...optionProps}
                 key={value}
+                {...optionProps}
                 value={value}
                 isSelected={isSelected}
               >

@@ -35,7 +35,7 @@ import {
   sbomDeletedSuccessMessage,
 } from "@app/Constants";
 import { PathParam, Paths, useRouteParams } from "@app/Routes";
-import type { SbomSummary } from "@app/client";
+import type { SbomHead } from "@app/client";
 import { ConfirmDialog } from "@app/components/ConfirmDialog";
 import { LoadingWrapper } from "@app/components/LoadingWrapper";
 import { NotificationsContext } from "@app/components/NotificationsContext";
@@ -43,6 +43,7 @@ import { useDownload } from "@app/hooks/domain-controls/useDownload";
 import { useTabControls } from "@app/hooks/tab-controls";
 import { useDeleteSbomMutation, useFetchSBOMById } from "@app/queries/sboms";
 
+import { CryptoBySbom } from "./crypto-by-sbom";
 import { ModelsBySbom } from "./models-by-sbom";
 import { Overview } from "./overview";
 import { PackagesBySbom } from "./packages-by-sbom";
@@ -70,7 +71,7 @@ export const SbomDetails: React.FC = () => {
   // Delete action
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
 
-  const onDeleteSbomSuccess = (sbom: SbomSummary) => {
+  const onDeleteSbomSuccess = (sbom: SbomHead) => {
     setIsDeleteDialogOpen(false);
     pushNotification({
       title: sbomDeletedSuccessMessage(sbom),
@@ -97,16 +98,17 @@ export const SbomDetails: React.FC = () => {
   } = useTabControls({
     persistenceKeyPrefix: "sd", // sb="sbom details"
     persistTo: "urlParams",
-    tabKeys: ["info", "packages", "vulnerabilities", "models"],
+    tabKeys: ["info", "packages", "vulnerabilities", "models", "cryptography"],
   });
 
-  const infoTabRef = React.createRef<HTMLElement>();
-  const packagesTabRef = React.createRef<HTMLElement>();
-  const vulnerabilitiesTabRef = React.createRef<HTMLElement>();
-  const modelsTabRef = React.createRef<HTMLElement>();
+  const infoTabRef = React.useRef<HTMLElement>(null);
+  const packagesTabRef = React.useRef<HTMLElement>(null);
+  const vulnerabilitiesTabRef = React.useRef<HTMLElement>(null);
+  const modelsTabRef = React.useRef<HTMLElement>(null);
+  const cryptographyTabRef = React.useRef<HTMLElement>(null);
 
   // Tabs popover refs
-  const vulnerabilitiesTabPopoverRef = React.createRef<HTMLElement>();
+  const vulnerabilitiesTabPopoverRef = React.useRef<HTMLElement>(null);
 
   return (
     <>
@@ -234,6 +236,11 @@ export const SbomDetails: React.FC = () => {
             title={<TabTitleText>Models</TabTitleText>}
             tabContentRef={modelsTabRef}
           />
+          <Tab
+            {...getTabProps("cryptography")}
+            title={<TabTitleText>Cryptography</TabTitleText>}
+            tabContentRef={cryptographyTabRef}
+          />
         </Tabs>
       </PageSection>
       <PageSection>
@@ -266,6 +273,13 @@ export const SbomDetails: React.FC = () => {
           aria-label="AI models within the SBOM"
         >
           {sbomId && <ModelsBySbom sbomId={sbomId} />}
+        </TabContent>
+        <TabContent
+          {...getTabContentProps("cryptography")}
+          ref={cryptographyTabRef}
+          aria-label="Cryptographic assets within the SBOM"
+        >
+          {sbomId && <CryptoBySbom sbomId={sbomId} />}
         </TabContent>
       </PageSection>
 

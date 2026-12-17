@@ -2,7 +2,7 @@ import type React from "react";
 import { Outlet } from "react-router-dom";
 import "./App.css";
 
-import { ThemeProvider, type ThemeMode } from "tsd-ui";
+import { ThemeProvider, type ThemeMode } from "@app/components/Theme";
 
 import { useLocalStorage } from "@app/hooks/useStorage";
 
@@ -14,7 +14,7 @@ import "@patternfly/patternfly/patternfly.css";
 import "@patternfly/patternfly/patternfly-addons.css";
 import "@patternfly/patternfly/patternfly-charts.css";
 
-export const STORAGE_KEY = "theme-preference";
+const STORAGE_KEY = "theme-preference";
 
 const App: React.FC = () => {
   const [mode, setMode] = useLocalStorage<ThemeMode>({

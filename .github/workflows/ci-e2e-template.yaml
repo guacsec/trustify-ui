@@ -10,11 +10,6 @@ on:
           and should contain the file <artifact>.tar inside.
         required: false
         type: string
-      ui_image:
-        description: image uri for the ui (ie. ghcr.io/<namespace>/<image-name>:<tag>)
-        type: string
-        required: false
-        default: ""
       server_image:
         description: image uri for the server (ie. ghcr.io/<namespace>/<image-name>:<tag>)
         type: string
@@ -46,11 +41,6 @@ on:
           and should contain the file <artifact>.tar inside.
         required: false
         type: string
-      ui_image:
-        description: image uri for the ui (ie. ghcr.io/<namespace>/<image-name>:<tag>)
-        type: string
-        required: false
-        default: ""
       server_image:
         description: image uri for the server (ie. ghcr.io/<namespace>/<image-name>:<tag>)
         type: string
@@ -88,16 +78,6 @@ jobs:
         if: ${{ inputs.artifact != '' }}
         run: |
           docker load --input /tmp/${{ inputs.artifact }}.tar
-      - name: Check ui image exists
-        if: ${{ inputs.ui_image != '' }}
-        run: |
-          if docker image inspect ${{ inputs.ui_image }} >/dev/null 2>&1; then
-              echo "Image exists locally"
-              docker image inspect ${{ inputs.ui_image }}
-          else
-              echo "Image does not exist locally"
-              docker manifest inspect ${{ inputs.ui_image }}
-          fi
       - name: Check server image exists
         if: ${{ inputs.server_image != '' }}
         run: |
@@ -135,10 +115,10 @@ jobs:
           docker load --input /tmp/${{ inputs.artifact }}.tar
 
       - name: Checkout ui repo
-        uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+        uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: "npm"
       - name: Install dependencies
         run: npm ci --verbose --ignore-scripts --no-audit
@@ -146,11 +126,13 @@ jobs:
       - name: Start trustify
         uses: ./.github/actions/start-trustify
         with:
-          ui_image: ${{ inputs.ui_image }}
           server_image: ${{ inputs.server_image }}
           server_db_image: ${{ inputs.server_db_image }}
 
       - name: Run Playwright tests
+        id: playwright
+        env:
+          CHECK_SEEDED_SBOM_LIST: ${{ inputs.run_ui_tests && inputs.server_db_image == '' }}
         run: |
           script=""
           if [ "${{ inputs.run_api_tests }}" = "true" ] && [ "${{ inputs.run_ui_tests }}" = "true" ]; then
@@ -163,7 +145,11 @@ jobs:
 
           echo "script to run: ${script}"
 
-          PW_TEST_CONNECT_WS_ENDPOINT=ws://localhost:5000/ TRUSTIFY_UI_URL=http://localhost:8081 AUTH_REQUIRED=false npm run -w e2e $script
+          PW_TEST_CONNECT_WS_ENDPOINT=ws://localhost:5000/ TRUSTIFY_UI_URL=http://localhost:8080 AUTH_REQUIRED=false npm run -w e2e $script
+
+      - name: Show API and database logs on test failure
+        if: failure() && steps.playwright.outcome == 'failure'
+        run: docker compose logs --no-color --tail=100 trustify trustify-db
 
       - name: Upload Playwright artifacts
         if: failure() # only upload if tests failed

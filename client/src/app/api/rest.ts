@@ -2,41 +2,11 @@ import axios, { type AxiosRequestConfig } from "axios";
 
 import { FORM_DATA_FILE_KEY } from "@app/Constants";
 import type { AdvisoryDetails, ExtractResult, IngestResult } from "@app/client";
-import { serializeRequestParamsForHub } from "@app/hooks/table-controls/getHubRequestParams";
-
-import type { HubPaginatedResult, HubRequestParams } from "./models";
 
 const API = "/api";
 
-export const ORGANIZATIONS = `${API}/v2/organization`;
-export const ADVISORIES = `${API}/v2/advisory`;
-export const SBOMS = `${API}/v2/sbom`;
-
-export interface PaginatedResponse<T> {
-  items: T[];
-  total: number;
-}
-
-export const getHubPaginatedResult = <T>(
-  url: string,
-  params: HubRequestParams = {},
-  extraQueryParams: { key: string; value: string }[] = [],
-): Promise<HubPaginatedResult<T>> => {
-  const requestParams = serializeRequestParamsForHub(params);
-  for (const param of extraQueryParams) {
-    requestParams.append(param.key, param.value);
-  }
-
-  return axios
-    .get<PaginatedResponse<T>>(url, {
-      params: requestParams,
-    })
-    .then(({ data }) => ({
-      data: data.items,
-      total: data.total,
-      params,
-    }));
-};
+const ADVISORIES = `${API}/v3/advisory`;
+const SBOMS = `${API}/v3/sbom`;
 
 const getContentTypeFromFile = (file: File) => {
   let contentType = "application/json";
@@ -70,7 +40,7 @@ export const uploadSbomForAnalysis = (
   config?: AxiosRequestConfig,
 ) => {
   const file = formData.get(FORM_DATA_FILE_KEY) as File;
-  return axios.post<ExtractResult>("/api/v2/ui/extract-sbom-purls", file, {
+  return axios.post<ExtractResult>("/api/v3/ui/extract-sbom-purls", file, {
     ...config,
     headers: { "Content-Type": getContentTypeFromFile(file) },
   });

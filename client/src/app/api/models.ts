@@ -3,9 +3,6 @@ import type { Severity } from "@app/client";
 
 export type WithUiId<T> = T & { _ui_unique_id: string };
 
-/** Mark an object as "New" therefore does not have an `id` field. */
-export type New<T extends { id: number }> = Omit<T, "id">;
-
 export interface HubFilter {
   field: string;
   operator?: "=" | "!=" | "~" | ">" | ">=" | "<" | "<=";
@@ -28,12 +25,7 @@ export interface HubRequestParams {
     pageNumber: number; // 1-indexed
     itemsPerPage: number;
   };
-}
-
-export interface HubPaginatedResult<T> {
-  data: T[];
-  total: number;
-  params: HubRequestParams;
+  total?: boolean;
 }
 
 // Common
@@ -58,15 +50,6 @@ export type ExtendedSeverity = Severity | "unknown";
 export const extendedSeverityFromSeverity = (
   value?: Severity | null,
 ): ExtendedSeverity => value ?? "unknown";
-
-// User preferences
-
-export interface WatchedSboms {
-  sbom1Id: string | null;
-  sbom2Id: string | null;
-  sbom3Id: string | null;
-  sbom4Id: string | null;
-}
 
 //
 

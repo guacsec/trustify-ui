@@ -18,10 +18,7 @@ import type {
   SbomStatus,
   ScoredVector,
 } from "@app/client";
-import {
-  useFetchSbomsAdvisory,
-  useFetchSbomsAdvisoryBatch,
-} from "@app/queries/sboms";
+import { useFetchSbomsAdvisory } from "@app/queries/sboms";
 
 const areVulnerabilityOfSbomEqual = (
   a: VulnerabilityOfSbom,
@@ -171,8 +168,8 @@ const advisoryToModels = (advisories: SbomAdvisory[]) => {
         enrichPurlMapWithPackages(purls, current.packages);
 
         // new opinionated advisory
-        let opinionatedAdvisory: AdvisoryHead | null = null;
-        let opinionatedScore: ScoredVector | null = null;
+        let opinionatedAdvisory: AdvisoryHead | null;
+        let opinionatedScore: ScoredVector | null;
         if (existingElement.opinionatedAdvisory.score?.type !== score?.type) {
           const preferedAdvisoryScore = [
             {
@@ -183,7 +180,7 @@ const advisoryToModels = (advisories: SbomAdvisory[]) => {
               advisory: current.advisory,
               score: score,
             },
-          ].sort(compareByScoreTypeFn((item) => item.score?.type ?? null))[0];
+          ].sort(compareByScoreTypeFn((item) => item.score?.type ?? null))[0]!;
 
           opinionatedAdvisory = preferedAdvisoryScore.advisory;
           opinionatedScore = preferedAdvisoryScore.score;
@@ -307,24 +304,8 @@ export const useVulnerabilitiesOfSbom = (sbomId: string) => {
 
   return {
     data: result,
+    advisories: advisories || [],
     isFetching: isFetchingAdvisories,
     fetchError: fetchErrorAdvisories,
-  };
-};
-
-export const useVulnerabilitiesOfSboms = (sbomIds: string[]) => {
-  const { advisories, isFetching, fetchError } =
-    useFetchSbomsAdvisoryBatch(sbomIds);
-
-  const result = React.useMemo(() => {
-    return (advisories ?? []).map((item) => {
-      return advisoryToModels(item || []);
-    });
-  }, [advisories]);
-
-  return {
-    data: result,
-    isFetching: isFetching,
-    fetchError: fetchError,
   };
 };

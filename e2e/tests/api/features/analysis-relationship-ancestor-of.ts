@@ -1,4 +1,5 @@
 import { expect, test } from "../fixtures";
+import { decodeAnalysisItemPurls } from "../helpers/general-helpers";
 
 // Effectively tests TC-2054 / TC-2055 - Denote upstream relationship.
 
@@ -16,10 +17,10 @@ test("Ancestor of / CDX / Upstream component has descendants that include downst
   const urlEncodedUpstreamPurl = encodeURIComponent(cdxUpstreamPurl);
 
   const response = await axios.get(
-    `/api/v2/analysis/component/${urlEncodedUpstreamPurl}?descendants=10`,
+    `/api/v3/analysis/component/${urlEncodedUpstreamPurl}?descendants=10`,
   );
 
-  expect(response.data.items).toEqual(
+  expect(response.data.items.map(decodeAnalysisItemPurls)).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         purl: expect.arrayContaining([cdxUpstreamPurl]),
@@ -39,10 +40,10 @@ test.skip("Ancestor of / CDX / Upstream component has descendants that include d
   axios,
 }) => {
   const response = await axios.get(
-    `/api/v2/analysis/component?q=${query}?descendants=10`,
+    `/api/v3/analysis/component?q=${query}?descendants=10`,
   );
 
-  expect(response.data.items).toEqual(
+  expect(response.data.items.map(decodeAnalysisItemPurls)).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         purl: expect.arrayContaining([cdxUpstreamPurl]),
@@ -63,10 +64,10 @@ test("Ancestor of / CDX / Downstream component has ancestors that include upstre
   const urlEncodedDownstreamPurl = encodeURIComponent(cdxDownstreamPurl);
 
   const response = await axios.get(
-    `/api/v2/analysis/component/${urlEncodedDownstreamPurl}?ancestors=10`,
+    `/api/v3/analysis/component/${urlEncodedDownstreamPurl}?ancestors=10`,
   );
 
-  expect(response.data.items).toEqual(
+  expect(response.data.items.map(decodeAnalysisItemPurls)).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         purl: expect.arrayContaining([cdxDownstreamPurl]),
@@ -86,10 +87,10 @@ test.skip("Ancestor of / CDX / Downstream component has ancestors that include u
   axios,
 }) => {
   const response = await axios.get(
-    `/api/v2/analysis/component?q=${query}?descendants=10`,
+    `/api/v3/analysis/component?q=${query}?descendants=10`,
   );
 
-  expect(response.data.items).toEqual(
+  expect(response.data.items.map(decodeAnalysisItemPurls)).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         purl: expect.arrayContaining([cdxDownstreamPurl]),
@@ -110,10 +111,10 @@ test("Ancestor of / SPDX / Upstream component has descendants that include downs
   const urlEncodedUpstreamPurl = encodeURIComponent(spdxUpstreamPurl);
 
   const response = await axios.get(
-    `/api/v2/analysis/component/${urlEncodedUpstreamPurl}?descendants=10`,
+    `/api/v3/analysis/component/${urlEncodedUpstreamPurl}?descendants=10`,
   );
 
-  expect(response.data.items).toEqual(
+  expect(response.data.items.map(decodeAnalysisItemPurls)).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         purl: expect.arrayContaining([spdxUpstreamPurl]),
@@ -133,10 +134,10 @@ test.skip("Ancestor of / SPDX / Upstream component has descendants that include 
   axios,
 }) => {
   const response = await axios.get(
-    `/api/v2/analysis/component?q=${query}?descendants=10`,
+    `/api/v3/analysis/component?q=${query}?descendants=10`,
   );
 
-  expect(response.data.items).toEqual(
+  expect(response.data.items.map(decodeAnalysisItemPurls)).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         purl: expect.arrayContaining([spdxUpstreamPurl]),
@@ -157,10 +158,10 @@ test("Ancestor of / SPDX / Downstream component has ancestors that include upstr
   const urlEncodedDownstreamPurl = encodeURIComponent(spdxDownstreamPurl);
 
   const response = await axios.get(
-    `/api/v2/analysis/component/${urlEncodedDownstreamPurl}?ancestors=10`,
+    `/api/v3/analysis/component/${urlEncodedDownstreamPurl}?ancestors=10`,
   );
 
-  expect(response.data.items).toEqual(
+  expect(response.data.items.map(decodeAnalysisItemPurls)).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         purl: expect.arrayContaining([spdxDownstreamPurl]),
@@ -180,10 +181,10 @@ test.skip("Ancestor of / SPDX / Downstream component has ancestors that include 
   axios,
 }) => {
   const response = await axios.get(
-    `/api/v2/analysis/component?q=${query}?descendants=10`,
+    `/api/v3/analysis/component?q=${query}?descendants=10`,
   );
 
-  expect(response.data.items).toEqual(
+  expect(response.data.items.map(decodeAnalysisItemPurls)).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         purl: expect.arrayContaining([spdxDownstreamPurl]),

@@ -325,7 +325,9 @@ NEXT STEPS
 1. Review the generated file: [path]
 2. Move steps from auto-generated.step.ts to appropriate domain-specific .step.ts files
 3. Run full test suite: npm run e2e:test
-4. Commit with message: "test: Add E2E steps for [scenario]\n\nAssisted-by: E2E Test Orchestrator"
+4. Commit with message: "test: Add E2E steps for [scenario]"
+   If AI assisted the changes, follow CONVENTIONS.md#commit-messages (actual harness and model).
+   Human-only changes require no Assisted-by trailer; running tests alone is not AI assistance.
 
 [If needs manual review:]
 1. Review the generated file: [path]

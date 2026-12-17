@@ -101,8 +101,20 @@ export const getFilterHubRequestParams = <
       const filterCategory = filterCategories?.find(
         (category) => category.categoryKey === categoryKey,
       );
-      const filterValue = filterValues[categoryKey];
-      if (!filterCategory || !filterValue) break;
+      // Defensive: ignore non-array values and blank selections (e.g. restored from a
+      // persisted URL) so they are not serialized as an empty query term. The filter
+      // state is already sanitized by useFilterState; this guards direct callers.
+      const rawFilterValue: unknown = filterValues[categoryKey];
+      const filterValue = Array.isArray(rawFilterValue)
+        ? rawFilterValue.filter(
+            (v): v is string => typeof v === "string" && v !== "",
+          )
+        : undefined;
+      // Skip (rather than stop at) unknown categories or empty values (null, an
+      // empty array or only blank entries), e.g. a stale filter restored from a
+      // persisted URL, so later valid filters are still sent and no malformed
+      // filter is built.
+      if (!filterCategory || !filterValue?.length) continue;
       const serverFilterField = filterCategory.serverFilterField || categoryKey;
       const serverFilterValue =
         filterCategory.getServerFilterValue?.(filterValue) || filterValue;
@@ -136,7 +148,7 @@ export const getFilterHubRequestParams = <
             filterCategory.operator ??
             filterCategory.getOperator?.(serverFilterValue) ??
             "=",
-          value: serverFilterValue[0],
+          value: serverFilterValue[0]!,
         });
       }
       if (
@@ -156,7 +168,7 @@ export const getFilterHubRequestParams = <
         });
       }
       if (filterCategory.type === "dateRange") {
-        const [start, end] = parseInterval(serverFilterValue[0]);
+        const [start, end] = parseInterval(serverFilterValue[0]!);
         if (start) {
           pushOrMergeFilter(filters, {
             field: serverFilterField,
@@ -183,7 +195,7 @@ export const getFilterHubRequestParams = <
             filterCategory.operator ??
             filterCategory.getOperator?.(serverFilterValue) ??
             "=",
-          value: serverFilterValue[0],
+          value: serverFilterValue[0]!,
         });
       }
     }
@@ -193,7 +205,9 @@ export const getFilterHubRequestParams = <
       filters.push(filter);
     }
   }
-  return { filters };
+  // Omit `filters` entirely when nothing is left to send; an empty array would
+  // otherwise be serialized by requestParamsQuery as an empty `q` expression.
+  return filters.length > 0 ? { filters } : {};
 };
 
 /**
@@ -201,7 +215,7 @@ export const getFilterHubRequestParams = <
  * - Given a string or number, returns it as a string with quotes (`"`) around it.
  * - Adds an escape character before any existing quote (`"`) characters in the string.
  */
-export const wrapAndEscape = (value: string | number): string =>
+const wrapAndEscape = (value: string | number): string =>
   `${String(value)
     .replace("=", "\\=")
     .replace("~", "\\~")
@@ -221,32 +235,4 @@ export const serializeFilterForHub = (filter: HubFilter): string => {
         : `${value.list.map(wrapAndEscape).join(value.operator === "OR" ? "|" : ",")}`;
 
   return !field ? joinedValue : `${field}${operator}${joinedValue}`;
-};
-
-/**
- * Converts the values returned by getFilterHubRequestParams into the URL query strings expected by the hub API
- * - Appends converted URL params to the given `serializedParams` object for use in the hub API request
- * - Constructs part of the object returned by serializeRequestParamsForHub
- * @see serializeRequestParamsForHub
- */
-export const serializeFilterRequestParamsForHub = (
-  deserializedParams: HubRequestParams,
-  serializedParams: URLSearchParams,
-) => {
-  const { filters } = deserializedParams;
-  if (filters) {
-    serializedParams.append(
-      "q",
-      filters
-        .filter((filter) => {
-          const { value } = filter;
-          return typeof value === "string" || typeof value === "number"
-            ? value !== null && value !== undefined
-            : value && value.list.length > 0;
-        })
-        .sort((a, b) => a.field.localeCompare(b.field))
-        .map(serializeFilterForHub)
-        .join("&"),
-    );
-  }
 };

@@ -4,15 +4,15 @@ import type { AxiosError } from "axios";
 import type { HubRequestParams } from "@app/api/models";
 import { client } from "@app/axios-config/apiInit";
 import {
-  type AnalysisResponse,
-  analyze,
+  AnalysisResponseV3,
+  analyzeV3,
   getVulnerability,
   type GetVulnerabilityData,
   listVulnerabilities,
 } from "@app/client";
 import { requestParamsQuery } from "@app/hooks/table-controls";
 
-export const VulnerabilitiesQueryKey = "vulnerabilities";
+const VulnerabilitiesQueryKey = "vulnerabilities";
 
 export const useFetchVulnerabilities = (
   params: HubRequestParams = {},
@@ -41,38 +41,33 @@ export const useFetchVulnerabilities = (
 };
 
 export const useFetchVulnerabilitiesByPackageIds = (ids: string[]) => {
-  const chunks = {
-    ids: ids.reduce<string[][]>((chunks, item, index) => {
-      if (index % 100 === 0) {
-        chunks.push([item]);
-      } else {
-        chunks[chunks.length - 1].push(item);
-      }
-      return chunks;
-    }, []),
-    dataResolver: async (ids: string[]) => {
-      const response = await analyze({
-        client,
-        body: { purls: ids },
-      });
-      return response.data;
-    },
-  };
+  const chunkedIds = ids.reduce<string[][]>((chunks, item, index) => {
+    if (index % 100 === 0) {
+      chunks.push([item]);
+    } else {
+      chunks[chunks.length - 1]!.push(item);
+    }
+    return chunks;
+  }, []);
 
   const userQueries = useQueries({
-    queries: chunks.ids.map((ids) => {
-      return {
-        queryKey: [VulnerabilitiesQueryKey, ids],
-        queryFn: () => chunks.dataResolver(ids),
-        retry: false,
-      };
-    }),
+    queries: chunkedIds.map((chunkIds) => ({
+      queryKey: [VulnerabilitiesQueryKey, chunkIds],
+      queryFn: async () => {
+        const response = await analyzeV3({
+          client,
+          body: { purls: chunkIds },
+        });
+        return response.data ?? null;
+      },
+      retry: false,
+    })),
   });
 
   const isFetching = userQueries.some(({ isFetching }) => isFetching);
   const fetchError = userQueries.find(({ error }) => !!error);
 
-  const analysisResponse: AnalysisResponse = {};
+  const analysisResponse: AnalysisResponseV3 = {};
 
   if (!isFetching) {
     for (const data of userQueries.map((item) => item?.data ?? {})) {

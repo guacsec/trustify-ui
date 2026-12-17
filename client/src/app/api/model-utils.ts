@@ -25,7 +25,7 @@ type ListType = {
     color: { name: string; value: string; var: string };
     progressProps: Pick<ProgressProps, "variant">;
 
-    // biome-ignore lint/suspicious/noExplicitAny: allowed
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- allowed
     icon: React.ComponentType<any>;
   };
 };
@@ -99,7 +99,7 @@ export const vulnerabilityStatusList: VulnerabilityStatusListType = {
   },
 };
 
-export const getSeverityPriority = (val: ExtendedSeverity) => {
+const getSeverityPriority = (val: ExtendedSeverity) => {
   switch (val) {
     case "unknown":
       return 1;
@@ -134,7 +134,7 @@ export const joinKeyValueAsString = ({ key, value }: Label): string => {
 };
 
 export const splitStringAsKeyValue = (v: string): Label => {
-  const [key, value] = v.split("=");
+  const [key = "", value] = v.split("=");
   return { key, value: value ?? "" };
 };
 
@@ -178,7 +178,7 @@ export const extractPriorityScoreFromScores = (scores: Score[]) => {
     return null;
   }
 
-  return [...scores].sort(compareByScoreTypeFn((item) => item.type))[0];
+  return [...scores].sort(compareByScoreTypeFn((item) => item.type))[0] ?? null;
 };
 
 export const extractPriorityItemBasedOnScoresType = <T>(
@@ -189,9 +189,13 @@ export const extractPriorityItemBasedOnScoresType = <T>(
     return null;
   }
 
-  return [...items].sort((a, b) => {
-    const scoreTypeA = getScoreType(a);
-    const scoreTypeB = getScoreType(b);
-    return getScoreTypePriority(scoreTypeA) - getScoreTypePriority(scoreTypeB);
-  })[0];
+  return (
+    [...items].sort((a, b) => {
+      const scoreTypeA = getScoreType(a);
+      const scoreTypeB = getScoreType(b);
+      return (
+        getScoreTypePriority(scoreTypeA) - getScoreTypePriority(scoreTypeB)
+      );
+    })[0] ?? null
+  );
 };

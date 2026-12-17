@@ -117,7 +117,7 @@ Then(
 
 Then(
   "Tooltip on the {string} column should display {string}",
-  // biome-ignore lint/suspicious/noExplicitAny: allowed
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- allowed
   async ({ page }, column: any, tooltipMessage: string) => {
     const table = await Table.build(
       page,
@@ -249,11 +249,12 @@ Then(
 When(
   "User Applies {string} filter with {string} on the Vulnerability Report",
   async ({ page }, filter: string, value: string) => {
+    const toolbarTable = new ToolbarTable(page, "Vulnerability table");
+    await toolbarTable.waitForTableContent();
+
     // Click the filter dropdown and select the filter type
     await page.getByLabel("filtered-by").click();
     await page.getByRole("menuitem", { name: filter }).click();
-
-    const toolbarTable = new ToolbarTable(page, "Vulnerability table");
 
     // For multi-select filters (Severity, Importer), select the value
     // For text filters (Vulnerability ID), this step only selects the filter type
@@ -468,7 +469,7 @@ Then(
   "Application should remain on the Generate Vulnerability Report screen",
   async ({ page }) => {
     await expect(page).toHaveURL(/\/sboms\/scan$/);
-    // After canceling the modal, we're still viewing the vulnerability report (not the generate screen)
+    await expect(page.getByRole("dialog")).toBeHidden();
     const scanPage = await SbomScanPage.build(page);
     await expect(scanPage.heading).toHaveText("Vulnerability report");
   },

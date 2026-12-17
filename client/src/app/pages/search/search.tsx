@@ -35,7 +35,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
   );
 };
 
-export const Search: React.FC<SearchPageProps> = ({ searchBodyOverride }) => {
+const Search: React.FC<SearchPageProps> = ({ searchBodyOverride }) => {
   const { tableControls: sbomTableControls } =
     React.useContext(SbomSearchContext);
   const { tableControls: packageTableControls } =
@@ -92,11 +92,11 @@ export const Search: React.FC<SearchPageProps> = ({ searchBodyOverride }) => {
     if (searchValue === undefined) return;
     sbomTableControls.filterState.setFilterValues({
       ...sbomTableControls.filterState.filterValues,
-      [FILTER_TEXT_CATEGORY_KEY]: [searchValue],
+      ["name"]: [searchValue],
     });
     packageTableControls.filterState.setFilterValues({
       ...packageTableControls.filterState.filterValues,
-      [FILTER_TEXT_CATEGORY_KEY]: [searchValue],
+      ["name"]: [searchValue],
     });
     vulnerabilityTableControls.filterState.setFilterValues({
       ...vulnerabilityTableControls.filterState.filterValues,

@@ -29,15 +29,11 @@ export const resolveAssetPath = (
  * @returns The suggested filename
  */
 export const verifyDownload = async (download: Download): Promise<string> => {
-  // Verify download completed successfully by checking if path exists
-  let filename = "";
   try {
-    filename = download.suggestedFilename();
+    return download.suggestedFilename();
   } catch (error) {
-    throw new Error(`Download verification failed: ${error}`);
+    throw new Error(`Download verification failed: ${error}`, { cause: error });
   }
-  // Return the suggested filename for further assertions
-  return filename;
 };
 
 /**
@@ -57,6 +53,23 @@ export const clickAndVerifyDownload = async (
   ]);
   // Verify the download
   return await verifyDownload(download);
+};
+
+/**
+ * Handles click action that triggers a download and returns the Download object
+ * @param page The Playwright Page object
+ * @param clickAction The async function that performs the click
+ * @returns The Download object
+ */
+export const clickAndDownload = async (
+  page: Page,
+  clickAction: () => Promise<void>,
+): Promise<Download> => {
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    clickAction(),
+  ]);
+  return download;
 };
 
 /**
