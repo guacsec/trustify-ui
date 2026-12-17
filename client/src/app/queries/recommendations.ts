@@ -63,6 +63,49 @@ export const useIsRecommendationEnabled = (): boolean => {
 
 const RemediationReportQueryKey = "remediation-report";
 
+export type ReportLimitExceededReason = "package" | "candidate" | "unknown";
+
+export interface ReportLimitError {
+  reason: ReportLimitExceededReason;
+  message?: string;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const getNonEmptyString = (value: unknown): string | undefined => {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+};
+
+/** Classify HTTP 413 remediation report limit errors from ErrorInformation payloads. */
+export const getReportLimitError = (
+  error: AxiosError | null,
+): ReportLimitError | null => {
+  if (error?.response?.status !== 413) {
+    return null;
+  }
+
+  const data = error.response.data;
+  const errorCode =
+    isRecord(data) && typeof data.error === "string" ? data.error : undefined;
+  const message = isRecord(data)
+    ? (getNonEmptyString(data.message) ?? getNonEmptyString(data.details))
+    : undefined;
+
+  switch (errorCode) {
+    case "package_limit_exceeded":
+      return { reason: "package", message };
+    case "candidate_limit_exceeded":
+      return { reason: "candidate", message };
+    default:
+      return { reason: "unknown", message };
+  }
+};
+
 /** Fetch an aggregated vendor remediation report for the given SBOM IDs via POST /api/v3/purl/recommend/report. */
 export const useFetchRemediationReport = (sbomIds: string[]) => {
   const sortedIds = useMemo(() => [...sbomIds].sort(), [sbomIds]);
@@ -78,13 +121,13 @@ export const useFetchRemediationReport = (sbomIds: string[]) => {
     retry: false,
   });
 
-  const isLimitExceeded =
-    (error as AxiosError | null)?.response?.status === 413;
+  const fetchError = error as AxiosError | null;
+  const limitError = getReportLimitError(fetchError);
 
   return {
     report: data?.data ?? null,
     isFetching: isLoading,
-    fetchError: error as AxiosError | null,
-    isLimitExceeded,
+    fetchError,
+    limitError,
   };
 };
