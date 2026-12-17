@@ -56,7 +56,10 @@ import {
 import { useLocalTableControls } from "@app/hooks/table-controls";
 import { useWithUiId } from "@app/utils/query-utils";
 import { Paths } from "@app/Routes";
-import { useFetchRemediationReport } from "@app/queries/recommendations";
+import {
+  type ReportLimitError,
+  useFetchRemediationReport,
+} from "@app/queries/recommendations";
 import type { RecommendReportPackage } from "@app/client";
 
 import { downloadCsv } from "./csv-export";
@@ -110,6 +113,37 @@ const toPackageRows = (
   });
 };
 
+const getLimitExceededAlert = (
+  limitError: ReportLimitError,
+  selectedSbomCount: number,
+): { title: string; description: string } => {
+  const hasMultipleSboms = selectedSbomCount > 1;
+
+  switch (limitError.reason) {
+    case "package":
+      return {
+        title: "Package limit exceeded",
+        description: hasMultipleSboms
+          ? "The selected SBOMs contain too many packages to process at once. Select fewer SBOMs and try again."
+          : "The selected SBOM contains too many packages to process at once. Contact your administrator to increase the report package limit.",
+      };
+    case "candidate":
+      return {
+        title: "Candidate evaluation limit exceeded",
+        description: hasMultipleSboms
+          ? "The selected SBOMs require too many remediation candidate evaluations to process at once. Try selecting fewer SBOMs, or contact your administrator to increase the candidate evaluation limit."
+          : "The selected SBOM requires too many remediation candidate evaluations to process at once. Contact your administrator to increase the candidate evaluation limit.",
+      };
+    case "unknown":
+      return {
+        title: "Report limit exceeded",
+        description: hasMultipleSboms
+          ? "The remediation report request exceeded a configured limit. Try selecting fewer SBOMs, or contact your administrator."
+          : "The remediation report request exceeded a configured limit. Contact your administrator to review the configured report limits.",
+      };
+  }
+};
+
 /** Remediation report page — renders an impact summary and per-package remediations for selected SBOMs. */
 export const RemediationReport: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -118,7 +152,7 @@ export const RemediationReport: React.FC = () => {
     return ids ? ids.split(",").filter(Boolean) : [];
   }, [searchParams]);
 
-  const { report, isFetching, fetchError, isLimitExceeded } =
+  const { report, isFetching, fetchError, limitError } =
     useFetchRemediationReport(sbomIds);
 
   const sbomNameById = React.useMemo(() => {
@@ -229,6 +263,9 @@ export const RemediationReport: React.FC = () => {
     (s) => s.addressable_packages > 0,
   );
   const impact = report?.impact_summary;
+  const limitAlert = limitError
+    ? getLimitExceededAlert(limitError, sbomIds.length)
+    : null;
 
   return (
     <>
@@ -303,11 +340,11 @@ export const RemediationReport: React.FC = () => {
               {sbomIds.length === 1 ? "" : "s"} for remediations.
             </EmptyStateBody>
           </EmptyState>
-        ) : isLimitExceeded ? (
+        ) : limitAlert ? (
           /* 413 error */
-          <Alert variant="danger" title="Package limit exceeded" isInline>
-            The selected SBOMs contain too many packages to process at once.
-            Select fewer SBOMs and try again.
+          <Alert variant="danger" title={limitAlert.title} isInline>
+            <p>{limitAlert.description}</p>
+            {limitError?.message ? <p>{limitError.message}</p> : null}
           </Alert>
         ) : fetchError ? (
           /* Generic error */
