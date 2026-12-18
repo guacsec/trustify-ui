@@ -188,13 +188,14 @@ describe("CryptoBySbom", () => {
     expect(screen.getByText("Keys (2)")).toBeInTheDocument();
   });
 
+  /** Verifies that the Algorithms tab renders all 7 table columns. */
   it("renders all 7 algorithm table columns", () => {
     renderComponent();
 
     expect(screen.getByText("Algorithm name")).toBeInTheDocument();
     expect(screen.getByText("Primitive")).toBeInTheDocument();
     expect(screen.getAllByText("Occurrences").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("Policy")).toBeInTheDocument();
+    expect(screen.getByText("PQC compliance")).toBeInTheDocument();
     expect(screen.getByText("Recommendation")).toBeInTheDocument();
     expect(screen.getAllByText("Usage").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Packages")).toBeInTheDocument();

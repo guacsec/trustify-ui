@@ -217,7 +217,7 @@ describe("CryptoList", { timeout: 15_000 }, () => {
     expect(screen.getByText("Algorithm name")).toBeInTheDocument();
     expect(screen.getByText("Primitive")).toBeInTheDocument();
     expect(screen.getAllByText("Occurrences").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("Policy")).toBeInTheDocument();
+    expect(screen.getByText("PQC compliance")).toBeInTheDocument();
     expect(screen.getByText("Recommendation")).toBeInTheDocument();
     expect(screen.getAllByText("Usage").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Packages")).toBeInTheDocument();

@@ -38,7 +38,7 @@ export const CryptoSearchProvider: React.FunctionComponent<ICryptoProvider> = ({
       name: isAlgorithms ? "Algorithm name" : "Name",
       primitive: "Primitive",
       occurrences: "Occurrences",
-      policy: "Policy",
+      policy: "PQC compliance",
       recommendation: "Recommendation",
       usage: "Usage",
       packages: "Packages",

@@ -94,7 +94,7 @@ const AlgorithmsTable: React.FC<AssetTableProps> = ({
       name: "Algorithm name",
       primitive: "Primitive",
       occurrences: "Occurrences",
-      policy: "Policy",
+      policy: "PQC compliance",
       recommendation: "Recommendation",
       usage: "Usage",
       packages: "Packages",
