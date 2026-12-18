@@ -41,15 +41,31 @@ export const useColumnState = <TColumnKey extends string>({
   });
 
   useEffect(() => {
-    const valid = columns.filter(({ id }) =>
-      defaultColumns.find((it) => id === it.id),
-    );
-    if (valid.length !== defaultColumns.length) {
+    const defaultById = new Map(defaultColumns.map((it) => [it.id, it]));
+    const persistedById = new Map<TColumnKey, ColumnState<TColumnKey>>();
+    for (const column of columns) {
+      if (defaultById.has(column.id) && !persistedById.has(column.id)) {
+        persistedById.set(column.id, column);
+      }
+    }
+
+    if (
+      persistedById.size !== defaultColumns.length ||
+      columns.length !== defaultColumns.length
+    ) {
       setColumns(
         defaultColumns.map((it) => ({
           ...it,
-          isVisible:
-            valid.find(({ id }) => id === it.id)?.isVisible ?? it.isVisible,
+          isVisible: persistedById.get(it.id)?.isVisible ?? it.isVisible,
+        })),
+      );
+    } else if (
+      columns.some((col) => defaultById.get(col.id)?.label !== col.label)
+    ) {
+      setColumns(
+        columns.map((col) => ({
+          ...col,
+          label: defaultById.get(col.id)!.label,
         })),
       );
     }
