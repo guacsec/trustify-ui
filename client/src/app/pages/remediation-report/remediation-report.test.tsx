@@ -1,3 +1,5 @@
+import { RouterProvider, createMemoryRouter } from "react-router-dom";
+
 import {
   act,
   fireEvent,
@@ -16,15 +18,14 @@ import {
   vi,
 } from "vitest";
 
-import { RouterProvider, createMemoryRouter } from "react-router-dom";
-
-import { RemediationReport } from "./remediation-report";
-import { downloadCsv } from "./csv-export";
-import { useFetchRemediationReport } from "@app/queries/recommendations";
 import type {
   RecommendReportPackage,
   RecommendReportResponse,
 } from "@app/client";
+import { useFetchRemediationReport } from "@app/queries/recommendations";
+
+import { downloadCsv } from "./csv-export";
+import { RemediationReport } from "./remediation-report";
 
 vi.mock("./csv-export");
 vi.mock("@app/queries/recommendations", async (importOriginal) => {
@@ -114,6 +115,34 @@ describe("RemediationReport", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockedUseFetchRemediationReport.mockReturnValue(makeHookResult());
+  });
+
+  /** Verifies parsed names are used in the real report table. */
+  it("displays the decoded name of a versionless package without its qualifiers", () => {
+    // Given a package whose raw PURL contains an encoded name and a qualifier.
+    mockedUseFetchRemediationReport.mockReturnValue(
+      makeHookResult({
+        report: {
+          ...sampleReport,
+          packages: [
+            {
+              purl: "pkg:generic/example%20package?arch=x86",
+              recommended_purl: "pkg:generic/example%20package@2.0%2Bbuild",
+              vulnerabilities: ["CVE-2021-44228"],
+              found_in: ["sbom-id-1"],
+              advisory_id: null,
+            },
+          ],
+        },
+      }),
+    );
+
+    // When the report renders.
+    renderReport();
+
+    // Then the name is decoded and the qualifier is excluded.
+    const { cells } = getPackageRow(/example package/);
+    expect(cells[0]).toHaveTextContent(/^example package$/);
   });
 
   it("renders impact summary with correct counts from the API response", () => {
