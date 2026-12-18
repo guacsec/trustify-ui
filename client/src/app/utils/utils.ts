@@ -88,7 +88,8 @@ export const getValidatedFromErrors = (
   return error && (dirty || isTouched) ? "error" : "default";
 };
 
-export const decomposePurl = (purl: string) => {
+/** Parse PURL fields, returning undefined on failure and logging unless opted out. */
+export const decomposePurl = (purl: string, { logErrors = true } = {}) => {
   try {
     const packageData = PackageURL.fromString(purl);
     const result: DecomposedPurl = {
@@ -101,7 +102,9 @@ export const decomposePurl = (purl: string) => {
     };
     return result;
   } catch (error) {
-    console.error(error);
+    if (logErrors) {
+      console.error(error);
+    }
     return undefined;
   }
 };
