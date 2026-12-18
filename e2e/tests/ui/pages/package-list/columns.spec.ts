@@ -17,7 +17,7 @@ test.describe("Columns validations", { tag: "@tier1" }, () => {
     const table = await listPage.getTable();
 
     // Full search
-    await toolbar.applyFilter({ "Filter text": "keycloak-core" });
+    await toolbar.applyFilter({ Search: "keycloak-core" });
     const tableRow = await table.getRowsByCellValue({
       Name: "keycloak-core",
       Version: "18.0.6.redhat-00001",

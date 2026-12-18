@@ -25,7 +25,7 @@ test.describe("Filter validations", { tag: "@tier1" }, () => {
     const table = await listPage.getTable();
 
     // Full search
-    await toolbar.applyFilter({ "Filter text": "quarkus" });
+    await toolbar.applyFilter({ Search: "quarkus" });
     await expect(table).toHaveColumnWithValue("Name", "quarkus-bom");
 
     // Date filter
@@ -40,7 +40,7 @@ test.describe("Filter validations", { tag: "@tier1" }, () => {
   });
 
   testFilterMatches("Filter partial text match", {
-    filters: { "Filter text": "quarkus" },
+    filters: { Search: "quarkus" },
     assertions: { columnName: "Name", value: "quarkus-bom" },
     getConfig: async ({ page }) => {
       const listPage = await SbomListPage.build(page);
@@ -54,7 +54,7 @@ test.describe("Filter validations", { tag: "@tier1" }, () => {
   });
 
   testFilterShowsEmptyState("Filter with non existent advisory", {
-    filters: { "Filter text": "nonexistent-sbom-12345" },
+    filters: { Search: "nonexistent-sbom-12345" },
     getConfig: async ({ page }) => {
       const listPage = await SbomListPage.build(page);
       const toolbar = await listPage.getToolbar();
@@ -68,7 +68,7 @@ test.describe("Filter validations", { tag: "@tier1" }, () => {
 
   testClearAllFilters({
     filters: {
-      "Filter text": "text",
+      Search: "text",
       "Created on": { from: "03/26/2025", to: "03/28/2025" },
       Label: ["type=spdx"],
       License: ["APACHE-2.0", "APACHE LICENSE 1.0"],
@@ -86,7 +86,7 @@ test.describe("Filter validations", { tag: "@tier1" }, () => {
 
   testRemovalOfFiltersFromToolbar({
     filters: {
-      "Filter text": "text",
+      Search: "text",
       "Created on": { from: "03/26/2025", to: "03/28/2025" },
       Label: ["type=spdx"],
       License: ["APACHE-2.0", "APACHE LICENSE 1.0"],
@@ -110,7 +110,7 @@ test.describe("Filter edge cases", { tag: ["@filtering"] }, () => {
 
   testFilterShowsEmptyState("Filter with special characters in text", {
     filters: {
-      "Filter text": "quarkus*",
+      Search: "quarkus*",
     },
     getConfig: async ({ page }) => {
       const listPage = await SbomListPage.build(page);
@@ -125,7 +125,7 @@ test.describe("Filter edge cases", { tag: ["@filtering"] }, () => {
 
   testFilterShowsEmptyState("Filter with very long text string", {
     filters: {
-      "Filter text": "quarkus-".repeat(100),
+      Search: "quarkus-".repeat(100),
     },
     getConfig: async ({ page }) => {
       const listPage = await SbomListPage.build(page);
@@ -139,7 +139,7 @@ test.describe("Filter edge cases", { tag: ["@filtering"] }, () => {
   });
 
   testFilterMatches("Whitespace variations", {
-    filters: { "Filter text": "  quarkus  " },
+    filters: { Search: "  quarkus  " },
     assertions: { columnName: "Name", value: "quarkus-bom" },
     getConfig: async ({ page }) => {
       const listPage = await SbomListPage.build(page);
@@ -183,7 +183,7 @@ test.describe("Filter edge cases", { tag: ["@filtering"] }, () => {
   });
 
   testFilterMatches("Empty filter input is handled", {
-    filters: { "Filter text": "" },
+    filters: { Search: "" },
     getConfig: async ({ page }) => {
       const listPage = await SbomListPage.build(page);
       const toolbar = await listPage.getToolbar();
@@ -203,7 +203,7 @@ test.describe("Filter state persistence", { tag: ["@filtering"] }, () => {
 
   testUrlPersistence({
     filters: {
-      "Filter text": "quarkus",
+      Search: "quarkus",
       "Created on": { from: "03/26/2025", to: "03/28/2025" },
       Label: ["type=spdx"],
       License: ["APACHE-2.0", "APACHE LICENSE 1.0"],
@@ -221,7 +221,7 @@ test.describe("Filter state persistence", { tag: ["@filtering"] }, () => {
 
   testBrowserNavigationBackAndForward({
     filters: {
-      "Filter text": "quarkus",
+      Search: "quarkus",
       "Created on": { from: "03/26/2025", to: "03/28/2025" },
       Label: ["type=spdx"],
       License: ["APACHE-2.0", "APACHE LICENSE 1.0"],

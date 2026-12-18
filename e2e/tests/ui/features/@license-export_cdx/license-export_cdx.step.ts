@@ -29,7 +29,7 @@ Given(
   async ({ page }, sbomName: string) => {
     const listPage = await SbomListPage.build(page);
     const toolbar = await listPage.getToolbar();
-    await toolbar.applyFilter({ "Filter text": sbomName });
+    await toolbar.applyFilter({ Search: sbomName });
   },
 );
 

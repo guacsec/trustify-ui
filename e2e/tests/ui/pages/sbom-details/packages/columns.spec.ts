@@ -17,7 +17,7 @@ test.describe("Columns validations", { tag: "@tier1" }, () => {
     const table = await packageTab.getTable();
 
     // Full search
-    await toolbar.applyFilter({ "Filter text": "commons-compress" });
+    await toolbar.applyFilter({ Search: "commons-compress" });
     await expect(table).toHaveColumnWithValue("Name", "commons-compress");
 
     // Version

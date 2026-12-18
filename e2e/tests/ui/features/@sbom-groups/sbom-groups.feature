@@ -21,34 +21,34 @@ Feature: SBOM Groups - Manage SBOM groups
     And User fills group product status with "No"
     And User submits the group form
     Then Alert message "Group Create Test Group created" is displayed
-    When User applies filter "Filter" with value "Create Test Group"
+    When User applies filter "Search" with value "Create Test Group"
     Then The group "Create Test Group" is visible in the table
 
   # CRUD Operations - Edit
   Scenario: Edit SBOM group
     Given User navigates to SBOM Groups page
     And A group "Test Group Edit" exists
-    When User applies filter "Filter" with value "Test Group Edit"
+    When User applies filter "Search" with value "Test Group Edit"
     And User clicks kebab menu for group "Test Group Edit"
     And User selects "Edit" action
     And User fills group name with "Edited Test Group"
     And User fills group description with "Updated test description"
     And User submits the group form
     And User clears all filters on SBOM Groups page
-    And User applies filter "Filter" with value "Edited Test Group"
+    And User applies filter "Search" with value "Edited Test Group"
     Then The group "Edited Test Group" is visible in the table
 
   # CRUD Operations - Delete
   Scenario Outline: Delete SBOM group with confirmation
     Given User navigates to SBOM Groups page
     And A group "<groupName>" exists
-    When User applies filter "Filter" with value "<groupName>"
+    When User applies filter "Search" with value "<groupName>"
     And User clicks kebab menu for group "<groupName>"
     And User selects "Delete" action
     Then The delete confirmation dialog is displayed
     When User confirms deletion
     Then The group "<groupName>" is deleted successfully
-    When User applies filter "Filter" with value "<groupName>"
+    When User applies filter "Search" with value "<groupName>"
     Then The SBOM Groups table does not contain "<groupName>"
 
     Examples:
@@ -58,18 +58,18 @@ Feature: SBOM Groups - Manage SBOM groups
   Scenario: Cancel delete operation
     Given User navigates to SBOM Groups page
     And A group "Keep This Group" exists
-    When User applies filter "Filter" with value "Keep This Group"
+    When User applies filter "Search" with value "Keep This Group"
     And User clicks kebab menu for group "Keep This Group"
     And User selects "Delete" action
     And User cancels deletion
-    When User applies filter "Filter" with value "Keep This Group"
+    When User applies filter "Search" with value "Keep This Group"
     And User clicks on group "Keep This Group"
 
   # Group Details Page
   Scenario Outline: View SBOM group details
     Given User navigates to SBOM Groups page
     And A group "<groupName>" exists with description "<groupDescription>"
-    When User applies filter "Filter" with value "<groupName>"
+    When User applies filter "Search" with value "<groupName>"
     And User clicks on group "<groupName>"
     Then The group details page is displayed
     And The page title is "<groupName>"
@@ -82,7 +82,7 @@ Feature: SBOM Groups - Manage SBOM groups
   Scenario: View empty SBOM group details
     Given User navigates to SBOM Groups page
     And A group "Empty Group" exists
-    When User applies filter "Filter" with value "Empty Group"
+    When User applies filter "Search" with value "Empty Group"
     And User clicks on group "Empty Group"
     Then The group details page is displayed
     And The group shows 0 member SBOMs
@@ -91,7 +91,7 @@ Feature: SBOM Groups - Manage SBOM groups
   Scenario: Clear filter shows all groups
     Given User navigates to SBOM Groups page
     And A group "Filter Group name" exists
-    When User applies filter "Filter" with value "Filter Group name"
+    When User applies filter "Search" with value "Filter Group name"
     Then The SBOM Groups table shows filtered results containing "Filter Group name"
     And User clears all filters on SBOM Groups page
     Then The SBOM Groups table shows all groups
@@ -106,7 +106,7 @@ Feature: SBOM Groups - Manage SBOM groups
     And User submits add to group form
     Then Success notification "1" is displayed
     When User navigates to SBOM Groups page
-    And User applies filter "Filter" with value "<groupName>"
+    And User applies filter "Search" with value "<groupName>"
     Then The SBOM count for group "<groupName>" shows "1 SBOMs"
     When User clicks on group "<groupName>"
     Then The SBOM "<sbomName>" is visible in the group member list
@@ -119,13 +119,13 @@ Feature: SBOM Groups - Manage SBOM groups
   Scenario Outline: Add multiple SBOMs to group from SBOM list page
     Given User navigates to SBOM Groups page
     And A group "<groupName>" exists
-    When User applies filter "Filter" with value "<groupName>"
+    When User applies filter "Search" with value "<groupName>"
     Then The SBOM count is not displayed for group "<groupName>"
     #When User adds SBOMs "<sbom1>" and "<sbom2>" to group "<groupName>"
     When User adds multiple SBOMs to the group "<groupName>"
     Then Success notification "2" is displayed
     When User navigates to SBOM Groups page
-    And User applies filter "Filter" with value "<groupName>"
+    And User applies filter "Search" with value "<groupName>"
     Then The SBOM count for group "<groupName>" shows "2 SBOMs"
     When User clicks on group "<groupName>"
     Then The Selected SBOMs are visible in the group member list
@@ -141,7 +141,7 @@ Feature: SBOM Groups - Manage SBOM groups
     And User fills group description with "Product group test"
     And User fills group product status with "Yes"
     And User submits the group form
-    When User applies filter "Filter" with value "Product Badge Group"
+    When User applies filter "Search" with value "Product Badge Group"
     Then The group "Product Badge Group" is visible in the table
     And The "Product" label badge is visible for group "Product Badge Group"
     When User clicks on group "Product Badge Group"
@@ -152,7 +152,7 @@ Feature: SBOM Groups - Manage SBOM groups
   Scenario: Expand and collapse hierarchical tree nodes
     Given User navigates to SBOM Groups page
     And A parent group "Tree Parent" with child group "Tree Child" exists
-    When User applies filter "Filter" with value "Tree Parent"
+    When User applies filter "Search" with value "Tree Parent"
     Then The SBOM Groups table shows filtered results containing "Tree Parent"
     When User expands the tree node for "Tree Parent"
     Then The child group "Tree Child" is visible under "Tree Parent"
@@ -166,7 +166,7 @@ Feature: SBOM Groups - Manage SBOM groups
   Scenario: Filter matching child auto-expands parent to show matching child
     Given User navigates to SBOM Groups page
     And A parent group "AutoExpand Parent" with child group "AutoExpand Child" exists
-    When User applies filter "Filter" with value "AutoExpand Child"
+    When User applies filter "Search" with value "AutoExpand Child"
     Then The SBOM Groups table shows filtered results containing "AutoExpand Parent"
     And The child group "AutoExpand Child" is visible under "AutoExpand Parent"
 
@@ -178,7 +178,7 @@ Feature: SBOM Groups - Manage SBOM groups
   # Scenario: Filter matching only parent shows no children when expanded
   #   Given User navigates to SBOM Groups page
   #   And A parent group "OnlyParent Match" with child group "Hidden Offspring" exists
-  #   When User applies filter "Filter" with value "OnlyParent Match"
+  #   When User applies filter "Search" with value "OnlyParent Match"
   #   Then The SBOM Groups table shows filtered results containing "OnlyParent Match"
   #   When User expands the tree node for "OnlyParent Match"
   #   Then The child group "Hidden Offspring" is not visible
@@ -192,7 +192,7 @@ Feature: SBOM Groups - Manage SBOM groups
   Scenario: Product badge is displayed on group detail page
     Given User navigates to SBOM Groups page
     And A product group "Product Detail Badge" exists
-    When User applies filter "Filter" with value "Product Detail Badge"
+    When User applies filter "Search" with value "Product Detail Badge"
     And User clicks on group "Product Detail Badge"
     Then The group details page is displayed
     And The Product badge is visible on the detail page
@@ -202,13 +202,13 @@ Feature: SBOM Groups - Manage SBOM groups
     Given User navigates to SBOM Groups page
     And A standalone group "Orphan Child" exists
     And A group "New Parent Group" exists
-    When User applies filter "Filter" with value "Orphan Child"
+    When User applies filter "Search" with value "Orphan Child"
     And User clicks kebab menu for group "Orphan Child"
     And User selects "Edit" action
     And User selects parent group "New Parent Group" in the edit form
     And User submits the group form
     And User clears all filters on SBOM Groups page
-    And User applies filter "Filter" with value "New Parent"
+    And User applies filter "Search" with value "New Parent"
     And User expands the tree node for "New Parent Group"
     Then The child group "Orphan Child" is visible under "New Parent Group"
 
@@ -216,20 +216,20 @@ Feature: SBOM Groups - Manage SBOM groups
   Scenario: Edit group to remove parent makes it a root group
     Given User navigates to SBOM Groups page
     And A parent group "Detach Parent" with child group "Remove Child" exists
-    When User applies filter "Filter" with value "Detach Parent"
+    When User applies filter "Search" with value "Detach Parent"
     And User expands the tree node for "Detach Parent"
     And User clicks kebab menu for child group "Remove Child"
     And User selects "Edit" action
     And User clears parent group selection in the form
     And User submits the group form
-    And User applies filter "Filter" with value "Remove Child"
+    And User applies filter "Search" with value "Remove Child"
     Then The group "Remove Child" is visible as a root group
 
   # Breadcrumb navigation
   Scenario: Breadcrumb navigation on group detail page
     Given User navigates to SBOM Groups page
     And A group "Breadcrumb Test" exists with description "Breadcrumb test group"
-    When User applies filter "Filter" with value "Breadcrumb Test"
+    When User applies filter "Search" with value "Breadcrumb Test"
     And User clicks on group "Breadcrumb Test"
     Then The group details page is displayed
     And The breadcrumb shows "Groups" and "Group details"
@@ -242,7 +242,7 @@ Feature: SBOM Groups - Manage SBOM groups
     And A group "<groupName>" exists
     When User adds SBOMs "<sbom1>" and "<sbom2>" to group "<groupName>"
     When User navigates to SBOM Groups page
-    And User applies filter "Filter" with value "<groupName>"
+    And User applies filter "Search" with value "<groupName>"
     And User clicks on group "<groupName>"
     Then The group detail SBOMs pagination is visible
     And The SBOMs table is sorted by Name ascending
@@ -260,7 +260,7 @@ Feature: SBOM Groups - Manage SBOM groups
   Scenario: Delete action is blocked for group with children
     Given User navigates to SBOM Groups page
     And A parent group "Parent No Delete" with child group "Child Prevents Delete" exists
-    When User applies filter "Filter" with value "Parent No Delete"
+    When User applies filter "Search" with value "Parent No Delete"
     And User clicks kebab menu for group "Parent No Delete"
     And User selects "Delete" action
     Then The delete guard dialog is displayed for group "Parent No Delete"
@@ -274,7 +274,7 @@ Feature: SBOM Groups - Manage SBOM groups
     And User adds label "env=staging" to the group form
     And User adds label "team=security" to the group form
     And User submits the group form
-    When User applies filter "Filter" with value "Custom Labels Group"
+    When User applies filter "Search" with value "Custom Labels Group"
     Then The group "Custom Labels Group" is visible in the table
     Then The "env=staging" label badge is visible for group "Custom Labels Group"
     And The "team=security" label badge is visible for group "Custom Labels Group"
@@ -282,7 +282,7 @@ Feature: SBOM Groups - Manage SBOM groups
   Scenario: Verify labels on group detail page
     Given User navigates to SBOM Groups page
     And A group "Detail Label Check" with label "source=api" exists
-    When User applies filter "Filter" with value "Detail Label Check"
+    When User applies filter "Search" with value "Detail Label Check"
     And User clicks on group "Detail Label Check"
     Then The group details page is displayed
     And The "source=api" label badge is not visible on the detail page
@@ -291,7 +291,7 @@ Feature: SBOM Groups - Manage SBOM groups
   Scenario: Navigate into child group from tree
     Given User navigates to SBOM Groups page
     And A parent group "Nav Parent" with child group "Nav Child" exists
-    When User applies filter "Filter" with value "Nav Parent"
+    When User applies filter "Search" with value "Nav Parent"
     And User expands the tree node for "Nav Parent"
     And User clicks on group "Nav Child"
     Then The group details page is displayed
@@ -301,20 +301,20 @@ Feature: SBOM Groups - Manage SBOM groups
   Scenario: Group description displays in tree table
     Given User navigates to SBOM Groups page
     And A group "Desc Display" exists with description "Verify description display"
-    When User applies filter "Filter" with value "Desc Display"
+    When User applies filter "Search" with value "Desc Display"
     Then The description "Verify description display" is visible for group "Desc Display"
 
   # Toggle product flag
   Scenario: Toggle product flag from Yes to No
     Given User navigates to SBOM Groups page
     And A product group "Toggle Product" exists
-    When User applies filter "Filter" with value "Toggle Product"
+    When User applies filter "Search" with value "Toggle Product"
     Then The "Product" label badge is visible for group "Toggle Product"
     When User clicks kebab menu for group "Toggle Product"
     And User selects "Edit" action
     And User fills group product status with "No"
     And User submits the group form
-    And User applies filter "Filter" with value "Toggle Product"
+    And User applies filter "Search" with value "Toggle Product"
     Then The "Product" label badge is not visible for group "Toggle Product"
 
   # ─────────────────────────────────────────────────────────────────
@@ -331,7 +331,7 @@ Feature: SBOM Groups - Manage SBOM groups
     And User submits add to group form
     Then Success notification "1" is displayed
     When User navigates to SBOM Groups page
-    And User applies filter "Filter" with value "Reassign Source"
+    And User applies filter "Search" with value "Reassign Source"
     Then The SBOM count for group "Reassign Source" shows "1 SBOMs"
     When User navigates to SBOM list page
     And User selects SBOM "curl" for bulk action
@@ -340,10 +340,10 @@ Feature: SBOM Groups - Manage SBOM groups
     And User submits add to group form
     Then Success notification "1" is displayed
     When User navigates to SBOM Groups page
-    And User applies filter "Filter" with value "Reassign Source"
+    And User applies filter "Search" with value "Reassign Source"
     Then The SBOM count for group "Reassign Source" shows "1 SBOMs"
     When User clears all filters on SBOM Groups page
-    And User applies filter "Filter" with value "Reassign Dest"
+    And User applies filter "Search" with value "Reassign Dest"
     Then The SBOM count for group "Reassign Dest" shows "1 SBOMs"
 
   # ─────────────────────────────────────────────────────────────────
@@ -360,7 +360,7 @@ Feature: SBOM Groups - Manage SBOM groups
     And User submits add to group form
     Then Success notification "1" is displayed
     When User navigates to SBOM Groups page
-    And User applies filter "Filter" with value "Count Parent"
+    And User applies filter "Search" with value "Count Parent"
     Then The SBOM count is not displayed for group "Count Parent"
     When User expands the tree node for "Count Parent"
     Then The SBOM count for group "Count Child" shows "1 SBOMs"
@@ -372,7 +372,7 @@ Feature: SBOM Groups - Manage SBOM groups
   Scenario: Expand and navigate 3-level hierarchy
     Given User navigates to SBOM Groups page
     And A grandparent group "L3 Grandparent" with parent group "L3 Parent" and child group "L3 Child" exists
-    When User applies filter "Filter" with value "L3 Grandparent"
+    When User applies filter "Search" with value "L3 Grandparent"
     Then The SBOM Groups table shows filtered results containing "L3 Grandparent"
     When User expands the tree node for "L3 Grandparent"
     Then The child group "L3 Parent" is visible under "L3 Grandparent"
@@ -388,7 +388,7 @@ Feature: SBOM Groups - Manage SBOM groups
   Scenario: Navigate into grandchild group from 3-level tree
     Given User navigates to SBOM Groups page
     And A grandparent group "Nav3 Grandparent" with parent group "Nav3 Parent" and child group "Nav3 Child" exists
-    When User applies filter "Filter" with value "Nav3 Grandparent"
+    When User applies filter "Search" with value "Nav3 Grandparent"
     And User expands the tree node for "Nav3 Grandparent"
     And User expands the tree node for "Nav3 Parent"
     And User clicks on group "Nav3 Child"
@@ -402,13 +402,13 @@ Feature: SBOM Groups - Manage SBOM groups
   Scenario: Remove parent from middle group in 3-level hierarchy
     Given User navigates to SBOM Groups page
     And A grandparent group "Detach3 GP" with parent group "Detach3 Mid" and child group "Detach3 Child" exists
-    When User applies filter "Filter" with value "Detach3 GP"
+    When User applies filter "Search" with value "Detach3 GP"
     And User expands the tree node for "Detach3 GP"
     And User clicks kebab menu for child group "Detach3 Mid"
     And User selects "Edit" action
     And User clears parent group selection in the form
     And User submits the group form
-    And User applies filter "Filter" with value "Detach3 Mid"
+    And User applies filter "Search" with value "Detach3 Mid"
     Then The group "Detach3 Mid" is visible as a root group
     When User expands the tree node for "Detach3 Mid"
     Then The child group "Detach3 Child" is visible under "Detach3 Mid"
@@ -420,7 +420,7 @@ Feature: SBOM Groups - Manage SBOM groups
   Scenario: Delete is blocked for middle group with children in 3-level hierarchy
     Given User navigates to SBOM Groups page
     And A grandparent group "Guard3 GP" with parent group "Guard3 Mid" and child group "Guard3 Child" exists
-    When User applies filter "Filter" with value "Guard3 GP"
+    When User applies filter "Search" with value "Guard3 GP"
     And User expands the tree node for "Guard3 GP"
     And User clicks kebab menu for child group "Guard3 Mid"
     And User selects "Delete" action
@@ -445,7 +445,7 @@ Feature: SBOM Groups - Manage SBOM groups
   Scenario: Self-referencing parent shows validation error
     Given User navigates to SBOM Groups page
     And A group "Self Ref Test" exists
-    When User applies filter "Filter" with value "Self Ref Test"
+    When User applies filter "Search" with value "Self Ref Test"
     And User clicks kebab menu for group "Self Ref Test"
     And User selects "Edit" action
     And User selects parent group "Self Ref Test" in the edit form
@@ -481,7 +481,7 @@ Feature: SBOM Groups - Manage SBOM groups
     And User fills group name with "Should Not Exist"
     And User fills group description with "This should be discarded"
     And User cancels the group form
-    And User applies filter "Filter" with value "Should Not Exist"
+    And User applies filter "Search" with value "Should Not Exist"
     Then The SBOM Groups table does not contain "Should Not Exist"
 
   # ─────────────────────────────────────────────────────────────────
@@ -491,12 +491,12 @@ Feature: SBOM Groups - Manage SBOM groups
   Scenario: Cancel edit group preserves original values
     Given User navigates to SBOM Groups page
     And A group "Cancel Edit Test" exists
-    When User applies filter "Filter" with value "Cancel Edit Test"
+    When User applies filter "Search" with value "Cancel Edit Test"
     And User clicks kebab menu for group "Cancel Edit Test"
     And User selects "Edit" action
     And User fills group name with "Changed Name"
     And User cancels the group form
-    And User applies filter "Filter" with value "Cancel Edit Test"
+    And User applies filter "Search" with value "Cancel Edit Test"
     Then The group "Cancel Edit Test" is visible in the table
 
   # ─────────────────────────────────────────────────────────────────
@@ -508,7 +508,7 @@ Feature: SBOM Groups - Manage SBOM groups
     And A group "Detail Filter Test" exists
     When User adds SBOMs "curl" and "claude-4-opus" to group "Detail Filter Test"
     When User navigates to SBOM Groups page
-    And User applies filter "Filter" with value "Detail Filter Test"
+    And User applies filter "Search" with value "Detail Filter Test"
     And User clicks on group "Detail Filter Test"
     Then The group details page is displayed
     When User filters SBOMs by name "curl" on the detail page

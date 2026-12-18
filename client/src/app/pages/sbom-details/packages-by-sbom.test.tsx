@@ -1,9 +1,12 @@
 import React from "react";
 import { MemoryRouter } from "react-router-dom";
-import { render, screen } from "@testing-library/react";
+
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 
+import type { HubRequestParams } from "@app/api/models";
 import type { PurlSummary, SbomPackage } from "@app/client";
+import { FILTER_TEXT_CATEGORY_KEY } from "@app/Constants";
 
 const makePurl = (purl: string, uuid: string): PurlSummary =>
   ({ purl, uuid }) as unknown as PurlSummary;
@@ -35,15 +38,20 @@ const packageWithoutPurl = makePackage({
   purl: [],
 });
 
+const mockUseFetchPackagesBySbomId = vi.fn();
+
 vi.mock("@app/queries/packages", () => ({
-  useFetchPackagesBySbomId: () => ({
-    result: {
-      data: [packageWithPurl, packageWithoutPurl],
-      total: 2,
-    },
-    isFetching: false,
-    fetchError: null,
-  }),
+  useFetchPackagesBySbomId: (...args: unknown[]) => {
+    mockUseFetchPackagesBySbomId(...args);
+    return {
+      result: {
+        data: [packageWithPurl, packageWithoutPurl],
+        total: 2,
+      },
+      isFetching: false,
+      fetchError: null,
+    };
+  },
 }));
 
 vi.mock("@app/queries/sboms", () => ({
@@ -95,6 +103,7 @@ describe("PackagesBySbom", () => {
 
   beforeEach(() => {
     mockRecommendationsMap.clear();
+    mockUseFetchPackagesBySbomId.mockClear();
   });
 
   /** Verifies the "Remediations" column header is rendered. */
@@ -167,5 +176,60 @@ describe("PackagesBySbom", () => {
   it("renders 0 Remediations when no recommendations exist", () => {
     renderComponent();
     expect(screen.getAllByText("0 Remediations").length).toBeGreaterThan(0);
+  });
+
+  /**
+   * Verifies that the toolbar labels the text-search category as "Search"
+   * while retaining the "License" filter and applies/clears search queries.
+   */
+  it("uses Search as the text-search label and applies/clears search queries", () => {
+    // Given the SBOM packages table rendered with default state
+    renderComponent();
+    const toolbar = screen.getByLabelText("Package toolbar");
+
+    // When inspecting the filter category dropdown
+    const categoryToggle = within(toolbar).getByRole("button", {
+      name: "filtered-by",
+    });
+    expect(categoryToggle).toHaveTextContent("Search");
+    expect(categoryToggle).not.toHaveTextContent("Filter text");
+
+    fireEvent.click(categoryToggle);
+    expect(
+      screen.getByRole("menuitem", { name: "Search" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "License" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Search" }));
+
+    // When entering a search query and pressing Enter
+    const searchInput = within(toolbar).getByLabelText("Search filter");
+    fireEvent.change(searchInput, { target: { value: "log4j" } });
+    fireEvent.keyDown(searchInput, { key: "Enter" });
+
+    // Then the request params contain the search filter and the Search chip renders
+    const lastParams = (mockUseFetchPackagesBySbomId.mock.calls.at(-1)?.[1] ??
+      {}) as HubRequestParams;
+    expect(lastParams.filters).toEqual([
+      {
+        field: FILTER_TEXT_CATEGORY_KEY,
+        operator: "~",
+        value: "log4j",
+      },
+    ]);
+    expect(within(toolbar).getByText("log4j")).toBeInTheDocument();
+
+    // When clearing all filters
+    mockUseFetchPackagesBySbomId.mockClear();
+    fireEvent.click(
+      within(toolbar).getByRole("button", { name: "Clear all filters" }),
+    );
+
+    // Then the filter is removed from the query parameters
+    const clearedParams = (mockUseFetchPackagesBySbomId.mock.calls.at(
+      -1,
+    )?.[1] ?? {}) as HubRequestParams;
+    expect(clearedParams.filters).toBeUndefined();
   });
 });
