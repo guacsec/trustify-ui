@@ -18,7 +18,7 @@ Given(
     const toolbar = await listPage.getToolbar();
     const table = await listPage.getTable();
 
-    await toolbar.applyFilter({ "Filter text": sbomName });
+    await toolbar.applyFilter({ Search: sbomName });
     await expect(table).toHaveColumnWithValue("Name", sbomName);
 
     // Check vulnerabilities column has non-zero value
@@ -34,7 +34,7 @@ When(
     const toolbar = await listPage.getToolbar();
     const table = await listPage.getTable();
 
-    await toolbar.applyFilter({ "Filter text": sbomName });
+    await toolbar.applyFilter({ Search: sbomName });
     await expect(table).toHaveColumnWithValue("Name", sbomName);
 
     await table.clickAction("Edit labels", 0);
@@ -83,8 +83,8 @@ When(
     const table = await listPage.getTable();
     if (filterName === "Label") {
       await toolbar.applyFilter({ Label: [filterValue] });
-    } else if (filterName === "Filter text") {
-      await toolbar.applyFilter({ "Filter text": filterValue });
+    } else if (filterName === "Search") {
+      await toolbar.applyFilter({ Search: filterValue });
     } else if (filterName === "License") {
       await toolbar.applyFilter({ License: [filterValue] });
     }

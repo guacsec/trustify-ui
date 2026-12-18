@@ -25,7 +25,7 @@ test.describe("Filter validations", { tag: ["@filtering"] }, () => {
     const table = await listPage.getTable();
 
     // Full search
-    await toolbar.applyFilter({ "Filter text": "CVE-2024-26308" });
+    await toolbar.applyFilter({ Search: "CVE-2024-26308" });
     await expect(table).toHaveColumnWithValue("ID", "CVE-2024-26308");
 
     // Date filter
@@ -40,7 +40,7 @@ test.describe("Filter validations", { tag: ["@filtering"] }, () => {
   });
 
   testFilterMatches("Filter partial text match", {
-    filters: { "Filter text": "CVE-2024" },
+    filters: { Search: "CVE-2024" },
     assertions: { columnName: "ID", value: "CVE-2024-29025" },
     getConfig: async ({ page }) => {
       const listPage = await AdvisoryListPage.build(page);
@@ -54,7 +54,7 @@ test.describe("Filter validations", { tag: ["@filtering"] }, () => {
   });
 
   testFilterShowsEmptyState("Filter with non existent advisory", {
-    filters: { "Filter text": "nonexistent-advisory-12345" },
+    filters: { Search: "nonexistent-advisory-12345" },
     getConfig: async ({ page }) => {
       const listPage = await AdvisoryListPage.build(page);
       const toolbar = await listPage.getToolbar();
@@ -68,7 +68,7 @@ test.describe("Filter validations", { tag: ["@filtering"] }, () => {
 
   testClearAllFilters({
     filters: {
-      "Filter text": "text",
+      Search: "text",
       Revision: { from: "03/26/2025", to: "03/28/2025" },
       Label: ["type=cve"],
     },
@@ -85,7 +85,7 @@ test.describe("Filter validations", { tag: ["@filtering"] }, () => {
 
   testRemovalOfFiltersFromToolbar({
     filters: {
-      "Filter text": "text",
+      Search: "text",
       Revision: { from: "03/26/2025", to: "03/28/2025" },
       Label: ["type=cve"],
     },
@@ -108,7 +108,7 @@ test.describe("Filter edge cases", { tag: ["@filtering"] }, () => {
 
   testFilterShowsEmptyState("Filter with special characters in text", {
     filters: {
-      "Filter text": "CVE-2024*",
+      Search: "CVE-2024*",
     },
     getConfig: async ({ page }) => {
       const listPage = await AdvisoryListPage.build(page);
@@ -123,7 +123,7 @@ test.describe("Filter edge cases", { tag: ["@filtering"] }, () => {
 
   testFilterShowsEmptyState("Filter with very long text string", {
     filters: {
-      "Filter text": "CVE-".repeat(100),
+      Search: "CVE-".repeat(100),
     },
     getConfig: async ({ page }) => {
       const listPage = await AdvisoryListPage.build(page);
@@ -137,7 +137,7 @@ test.describe("Filter edge cases", { tag: ["@filtering"] }, () => {
   });
 
   testFilterMatches("Whitespace variations", {
-    filters: { "Filter text": "  CVE-2024  " },
+    filters: { Search: "  CVE-2024  " },
     assertions: { columnName: "ID", value: "CVE-2024-29025" },
     getConfig: async ({ page }) => {
       const listPage = await AdvisoryListPage.build(page);
@@ -181,7 +181,7 @@ test.describe("Filter edge cases", { tag: ["@filtering"] }, () => {
   });
 
   testFilterMatches("Empty filter input is handled", {
-    filters: { "Filter text": "" },
+    filters: { Search: "" },
     getConfig: async ({ page }) => {
       const listPage = await AdvisoryListPage.build(page);
       const toolbar = await listPage.getToolbar();
@@ -201,7 +201,7 @@ test.describe("Filter state persistence", { tag: ["@filtering"] }, () => {
 
   testUrlPersistence({
     filters: {
-      "Filter text": "CVE-2024-26308",
+      Search: "CVE-2024-26308",
       Revision: { from: "03/26/2025", to: "03/28/2025" },
       Label: ["type=cve", "type=osv"],
     },
@@ -218,7 +218,7 @@ test.describe("Filter state persistence", { tag: ["@filtering"] }, () => {
 
   testBrowserNavigationBackAndForward({
     filters: {
-      "Filter text": "CVE-2024-26308",
+      Search: "CVE-2024-26308",
       Revision: { from: "03/26/2025", to: "03/28/2025" },
       Label: ["type=cve", "type=osv"],
     },
