@@ -54,7 +54,7 @@ Then(
 Then("Search by FilterText {string}", async ({ page }, filterText: string) => {
   const detailsPage = await PackagesTab.fromCurrentPage(page);
   const toolbar = await detailsPage.getToolbar();
-  await toolbar.applyFilter({ "Filter text": filterText });
+  await toolbar.applyFilter({ Search: filterText });
 });
 
 Then(
@@ -208,7 +208,7 @@ When(
   async ({ page }, sbomName: string) => {
     const listPage = await SbomListPage.build(page);
     const toolbar = await listPage.getToolbar();
-    await toolbar.applyFilter({ "Filter text": sbomName });
+    await toolbar.applyFilter({ Search: sbomName });
     const table = await listPage.getTable();
     const rowToDelete = 0;
     await table.clickAction("Delete", rowToDelete);
@@ -226,7 +226,7 @@ Then(
     const list = await SbomListPage.build(page);
     const toolbar = await list.getToolbar();
     const table = await list.getTable();
-    await toolbar.applyFilter({ "Filter text": sbomName });
+    await toolbar.applyFilter({ Search: sbomName });
     await expect(table).toHaveEmptyState();
   },
 );

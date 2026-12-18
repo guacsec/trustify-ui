@@ -75,7 +75,7 @@ export const SbomSearchProvider: React.FunctionComponent<ISbomProvider> = ({
     filterCategories: [
       {
         categoryKey: "name",
-        title: "Filter text",
+        title: "Search",
         placeholderText: "Search",
         type: FilterType.search,
       },

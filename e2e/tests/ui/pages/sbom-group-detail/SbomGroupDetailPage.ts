@@ -58,7 +58,7 @@ export class SbomGroupDetailPage {
 
   async getToolbar() {
     return await Toolbar.build(this._page, "sbom-toolbar", {
-      "Filter text": "string",
+      Search: "string",
     } as const);
   }
 

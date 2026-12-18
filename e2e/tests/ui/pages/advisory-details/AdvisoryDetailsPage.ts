@@ -23,7 +23,7 @@ export class AdvisoryDetailsPage {
     const toolbar = await listPage.getToolbar();
     const table = await listPage.getTable();
 
-    await toolbar.applyFilter({ "Filter text": advisoryID });
+    await toolbar.applyFilter({ Search: advisoryID });
     await expect(table).toHaveColumnWithValue("ID", advisoryID);
 
     await page.getByRole("link", { name: advisoryID, exact: true }).click();

@@ -25,7 +25,7 @@ test.describe("Filter validations", { tag: ["@filtering"] }, () => {
     const table = await listPage.getTable();
 
     // Full search
-    await toolbar.applyFilter({ "Filter text": "keycloak-core" });
+    await toolbar.applyFilter({ Search: "keycloak-core" });
     let tableRow = await table.getRowsByCellValue({
       Name: "keycloak-core",
       Version: "18.0.6.redhat-00001",
@@ -46,7 +46,7 @@ test.describe("Filter validations", { tag: ["@filtering"] }, () => {
   });
 
   testFilterMatches("Filter partial text match", {
-    filters: { "Filter text": "keycloak" },
+    filters: { Search: "keycloak" },
     assertions: { columnName: "Name", value: "keycloak-adapter-core" },
     getConfig: async ({ page }) => {
       const listPage = await PackageListPage.build(page);
@@ -60,7 +60,7 @@ test.describe("Filter validations", { tag: ["@filtering"] }, () => {
   });
 
   testFilterShowsEmptyState("Filter with non existent package", {
-    filters: { "Filter text": "nonexistent-package-12345" },
+    filters: { Search: "nonexistent-package-12345" },
     getConfig: async ({ page }) => {
       const listPage = await PackageListPage.build(page);
       const toolbar = await listPage.getToolbar();
@@ -74,7 +74,7 @@ test.describe("Filter validations", { tag: ["@filtering"] }, () => {
 
   testClearAllFilters({
     filters: {
-      "Filter text": "keycloak",
+      Search: "keycloak",
       Type: ["Maven", "RPM"],
       Architecture: ["No Arch"],
     },
@@ -91,7 +91,7 @@ test.describe("Filter validations", { tag: ["@filtering"] }, () => {
 
   testRemovalOfFiltersFromToolbar({
     filters: {
-      "Filter text": "keycloak",
+      Search: "keycloak",
       Type: ["Maven", "RPM"],
       Architecture: ["No Arch"],
     },
@@ -114,7 +114,7 @@ test.describe("Filter edge cases", { tag: ["@filtering"] }, () => {
 
   testFilterShowsEmptyState("Filter with special characters in text", {
     filters: {
-      "Filter text": "keycloak*",
+      Search: "keycloak*",
     },
     getConfig: async ({ page }) => {
       const listPage = await PackageListPage.build(page);
@@ -129,7 +129,7 @@ test.describe("Filter edge cases", { tag: ["@filtering"] }, () => {
 
   testFilterShowsEmptyState("Filter with very long text string", {
     filters: {
-      "Filter text": "keycloak-".repeat(100),
+      Search: "keycloak-".repeat(100),
     },
     getConfig: async ({ page }) => {
       const listPage = await PackageListPage.build(page);
@@ -143,7 +143,7 @@ test.describe("Filter edge cases", { tag: ["@filtering"] }, () => {
   });
 
   testFilterMatches("Whitespace variations", {
-    filters: { "Filter text": "  keycloak-core  " },
+    filters: { Search: "  keycloak-core  " },
     assertions: { columnName: "Name", value: "keycloak-core" },
     getConfig: async ({ page }) => {
       const listPage = await PackageListPage.build(page);
@@ -157,7 +157,7 @@ test.describe("Filter edge cases", { tag: ["@filtering"] }, () => {
   });
 
   testFilterMatches("Empty filter input is handled", {
-    filters: { "Filter text": "" },
+    filters: { Search: "" },
     getConfig: async ({ page }) => {
       const listPage = await PackageListPage.build(page);
       const toolbar = await listPage.getToolbar();
@@ -177,7 +177,7 @@ test.describe("Filter state persistence", { tag: ["@filtering"] }, () => {
 
   testUrlPersistence({
     filters: {
-      "Filter text": "keycloak-core",
+      Search: "keycloak-core",
       Type: ["Maven", "RPM"],
       Architecture: ["No Arch"],
       License: ["APACHE-2.0", "APACHE LICENSE 1.0"],
@@ -195,7 +195,7 @@ test.describe("Filter state persistence", { tag: ["@filtering"] }, () => {
 
   testBrowserNavigationBackAndForward({
     filters: {
-      "Filter text": "keycloak-core",
+      Search: "keycloak-core",
       Type: ["Maven", "RPM"],
       Architecture: ["No Arch"],
       License: ["APACHE-2.0", "APACHE LICENSE 1.0"],

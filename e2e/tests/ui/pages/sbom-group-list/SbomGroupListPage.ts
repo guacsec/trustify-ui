@@ -40,7 +40,7 @@ export class SbomGroupListPage {
 
   async getToolbar() {
     return await Toolbar.build(this._page, "sbom-groups-toolbar", {
-      Filter: "string",
+      Search: "string",
     });
   }
 

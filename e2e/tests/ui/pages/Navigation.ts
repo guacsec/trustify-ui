@@ -22,6 +22,7 @@ export class Navigation {
       | "Groups"
       | "Vulnerabilities"
       | "Packages"
+      | "Models"
       | "Advisories"
       | "Importers"
       | "Licenses",

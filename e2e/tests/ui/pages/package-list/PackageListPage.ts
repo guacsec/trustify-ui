@@ -20,7 +20,7 @@ export class PackageListPage {
 
   async getToolbar() {
     return await Toolbar.build(this._page, "package-toolbar", {
-      "Filter text": "string",
+      Search: "string",
       Type: "multiSelect",
       Architecture: "multiSelect",
       License: "typeahead",

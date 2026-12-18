@@ -17,7 +17,7 @@ test.describe("Columns validations", { tag: "@tier1" }, () => {
     const table = await listPage.getTable();
 
     // Full search
-    await toolbar.applyFilter({ "Filter text": "quarkus-bom" });
+    await toolbar.applyFilter({ Search: "quarkus-bom" });
     await expect(table).toHaveColumnWithValue("Name", "quarkus-bom");
 
     // Total Vulnerabilities
