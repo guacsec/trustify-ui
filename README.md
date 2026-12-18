@@ -27,6 +27,8 @@ Trustify UI provides a web interface for software supply chain security:
 
 Access the application at `http://localhost:3000` (development) or your deployed URL. Authentication is optional and controlled by the `AUTH_REQUIRED` environment variable.
 
+The remediation report table and CSV show parsed package names and decoded versions. The report still uses the original package URLs (PURLs) for row identity and for deciding whether a recommendation is **Applied**.
+
 ## Development
 
 ### Requisites

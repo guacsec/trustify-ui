@@ -1,7 +1,8 @@
 import { saveAs } from "file-saver";
 
 import type { RecommendReportPackage } from "@app/client";
-import { extractName, extractVersion } from "./purl-utils";
+
+import { getRemediationPackageDisplay } from "./purl-utils";
 
 /**
  * Escape CSV syntax and prefix spreadsheet-sensitive values with a quoted tab.
@@ -33,9 +34,10 @@ export const downloadCsv = (
   ];
 
   const rows = packages.map((pkg) => {
-    const name = extractName(pkg.purl);
-    const version = extractVersion(pkg.purl);
-    const recommendedVersion = extractVersion(pkg.recommended_purl);
+    const { name, version, recommendedVersion } = getRemediationPackageDisplay(
+      pkg.purl,
+      pkg.recommended_purl,
+    );
     const foundIn = (pkg.found_in ?? [])
       .map((id) => sbomNameById.get(id) ?? id)
       .join("; ");
