@@ -6,6 +6,8 @@ import {
   useSearchParams,
 } from "react-router-dom";
 
+import { REMEDIATION_VENDOR_LABEL } from "@trustify-ui/common";
+
 import {
   Alert,
   Breadcrumb,
@@ -40,12 +42,10 @@ import {
   ToolbarItem,
   Tooltip,
 } from "@patternfly/react-core";
+import DownloadIcon from "@patternfly/react-icons/dist/esm/icons/download-icon";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@patternfly/react-table";
 
-import DownloadIcon from "@patternfly/react-icons/dist/esm/icons/download-icon";
-
-import { REMEDIATION_VENDOR_LABEL } from "@trustify-ui/common";
-
+import type { RecommendReportPackage } from "@app/client";
 import { FilterToolbar, FilterType } from "@app/components/FilterToolbar";
 import { SimplePagination } from "@app/components/SimplePagination";
 import {
@@ -54,16 +54,15 @@ import {
   TableRowContentWithControls,
 } from "@app/components/TableControls";
 import { useLocalTableControls } from "@app/hooks/table-controls";
-import { useWithUiId } from "@app/utils/query-utils";
-import { Paths } from "@app/Routes";
 import {
   type ReportLimitError,
   useFetchRemediationReport,
 } from "@app/queries/recommendations";
-import type { RecommendReportPackage } from "@app/client";
+import { Paths } from "@app/Routes";
+import { useWithUiId } from "@app/utils/query-utils";
 
 import { downloadCsv } from "./csv-export";
-import { extractName, extractVersion } from "./purl-utils";
+import { getRemediationPackageDisplay } from "./purl-utils";
 import "./remediation-report.css";
 
 /** View model for a package row in the packages-with-remediations table. */
@@ -94,13 +93,18 @@ const toPackageRows = (packages: RecommendReportPackage[]): PackageRow[] => {
     const occurrence = occurrences.get(identity) ?? 0;
     occurrences.set(identity, occurrence + 1);
 
+    const { name, version, recommendedVersion } = getRemediationPackageDisplay(
+      pkg.purl,
+      pkg.recommended_purl,
+    );
+
     return {
       id: `${identity}-${occurrence}`,
       purl: pkg.purl,
       recommendedPurl: pkg.recommended_purl,
-      packageName: extractName(pkg.purl),
-      version: extractVersion(pkg.purl),
-      recommendedVersion: extractVersion(pkg.recommended_purl),
+      packageName: name,
+      version,
+      recommendedVersion,
       isApplied: pkg.purl === pkg.recommended_purl,
       foundInIds: pkg.found_in ?? [],
       vulnerabilities: pkg.vulnerabilities ?? [],

@@ -1,7 +1,7 @@
-import { PackageURL } from "packageurl-js";
+import { decomposePurl } from "@app/utils/utils";
 
-/** Extract the package name from a PURL string (type+namespace+name+version). */
-export const extractName = (purl: string): string => {
+/** Preserve the legacy display name when the PURL cannot be parsed. */
+const fallbackName = (purl: string): string => {
   return (
     purl
       .split("@")[0]
@@ -11,11 +11,20 @@ export const extractName = (purl: string): string => {
   );
 };
 
-/** Extract the decoded display version, silently returning "" for invalid PURLs. */
-export const extractVersion = (purl: string): string => {
-  try {
-    return PackageURL.fromString(purl).version ?? "";
-  } catch {
-    return "";
-  }
+/** Get shared report display fields without logging malformed PURLs. */
+export const getRemediationPackageDisplay = (
+  currentPurl: string,
+  recommendedPurl: string,
+) => {
+  const current = decomposePurl(currentPurl, { logErrors: false });
+  const recommended =
+    currentPurl === recommendedPurl
+      ? current
+      : decomposePurl(recommendedPurl, { logErrors: false });
+
+  return {
+    name: current?.name ?? fallbackName(currentPurl),
+    version: current?.version ?? "",
+    recommendedVersion: recommended?.version ?? "",
+  };
 };
