@@ -14,7 +14,7 @@ Given("An ingested SBOM {string} is available", async ({ page }, sbomName) => {
   const toolbar = await sbomListPage.getToolbar();
   const table = await sbomListPage.getTable();
 
-  await toolbar.applyFilter({ "Filter text": sbomName });
+  await toolbar.applyFilter({ Search: sbomName });
   await table.waitUntilDataIsLoaded();
   await expect(table).toHaveColumnWithValue("Name", sbomName);
 });

@@ -17,7 +17,7 @@ test.describe("Columns validations", { tag: "@tier1" }, () => {
     const table = await listPage.getTable();
 
     // Full search
-    await toolbar.applyFilter({ "Filter text": "CVE-2024-26308" });
+    await toolbar.applyFilter({ Search: "CVE-2024-26308" });
 
     // ID
     await expect(table).toHaveColumnWithValue("ID", "CVE-2024-26308");

@@ -23,7 +23,7 @@ export class SbomDetailsPage {
     const toolbar = await listPage.getToolbar();
     const table = await listPage.getTable();
 
-    await toolbar.applyFilter({ "Filter text": sbomName });
+    await toolbar.applyFilter({ Search: sbomName });
     await expect(table).toHaveColumnWithValue("Name", sbomName);
 
     await page.getByRole("link", { name: sbomName, exact: true }).click();

@@ -71,7 +71,7 @@ Then(
 Given("A group {string} exists", async ({ page }, groupName: string) => {
   const listPage = await SbomGroupListPage.fromCurrentPage(page);
   const toolbar = await listPage.getToolbar();
-  await toolbar.applyFilter({ Filter: groupName });
+  await toolbar.applyFilter({ Search: groupName });
 
   const row = listPage.getGroupRow(groupName);
   if ((await row.count()) === 0) {
@@ -91,7 +91,7 @@ Given(
   async ({ page }, groupName: string, description: string) => {
     const listPage = await SbomGroupListPage.fromCurrentPage(page);
     const toolbar = await listPage.getToolbar();
-    await toolbar.applyFilter({ Filter: groupName });
+    await toolbar.applyFilter({ Search: groupName });
 
     const row = listPage.getGroupRow(groupName);
     if ((await row.count()) === 0) {
@@ -209,7 +209,7 @@ When(
   async ({ page }, sbomName: string) => {
     const listPage = await SbomListPage.fromCurrentPage(page);
     const toolbar = await listPage.getToolbar();
-    await toolbar.applyFilter({ "Filter text": sbomName });
+    await toolbar.applyFilter({ Search: sbomName });
 
     const table = await listPage.getTable();
     const row = await table.getRowsByCellValue({ Name: sbomName });
@@ -277,11 +277,11 @@ When(
     const pagination = await listPage.getPagination();
     const toolbar = await listPage.getToolbar();
     const table = await listPage.getTable();
-    await toolbar.applyFilter({ "Filter text": sbom1 });
+    await toolbar.applyFilter({ Search: sbom1 });
     const row1 = await table.getRowsByCellValue({ Name: sbom1 });
     await row1.first().getByRole("checkbox").click();
     await toolbar.clearAllFilters();
-    await toolbar.applyFilter({ "Filter text": sbom2 });
+    await toolbar.applyFilter({ Search: sbom2 });
     const row2 = await table.getRowsByCellValue({ Name: sbom2 });
     await row2.first().getByRole("checkbox").click();
     await toolbar.clearAllFilters();
@@ -355,7 +355,7 @@ Given(
     const toolbar = await listPage.getToolbar();
 
     // Ensure parent exists
-    await toolbar.applyFilter({ Filter: parentName });
+    await toolbar.applyFilter({ Search: parentName });
     if ((await listPage.getGroupRow(parentName).count()) === 0) {
       const modal = await listPage.toolbarOpenCreateGroupModal();
       await modal.clearAndFillName(parentName);
@@ -368,7 +368,7 @@ Given(
     await toolbar.clearAllFilters();
 
     // Ensure child exists under parent
-    await toolbar.applyFilter({ Filter: childName });
+    await toolbar.applyFilter({ Search: childName });
     if ((await listPage.getGroupRow(childName).count()) === 0) {
       const modal = await listPage.toolbarOpenCreateGroupModal();
       await modal.clearAndFillName(childName);
@@ -446,7 +446,7 @@ Given(
   async ({ page }, groupName: string) => {
     const listPage = await SbomGroupListPage.fromCurrentPage(page);
     const toolbar = await listPage.getToolbar();
-    await toolbar.applyFilter({ Filter: groupName });
+    await toolbar.applyFilter({ Search: groupName });
 
     if ((await listPage.getGroupRow(groupName).count()) === 0) {
       const modal = await listPage.toolbarOpenCreateGroupModal();
@@ -485,7 +485,7 @@ Given(
   async ({ page }, groupName: string) => {
     const listPage = await SbomGroupListPage.fromCurrentPage(page);
     const toolbar = await listPage.getToolbar();
-    await toolbar.applyFilter({ Filter: groupName });
+    await toolbar.applyFilter({ Search: groupName });
 
     const row = listPage.getGroupRow(groupName);
     if ((await row.count()) === 0) {
@@ -618,7 +618,7 @@ Given(
   async ({ page }, groupName: string, label: string) => {
     const listPage = await SbomGroupListPage.fromCurrentPage(page);
     const toolbar = await listPage.getToolbar();
-    await toolbar.applyFilter({ Filter: groupName });
+    await toolbar.applyFilter({ Search: groupName });
 
     if ((await listPage.getGroupRow(groupName).count()) === 0) {
       const modal = await listPage.toolbarOpenCreateGroupModal();
@@ -710,7 +710,7 @@ Given(
     const listPage = await SbomGroupListPage.fromCurrentPage(page);
     const toolbar = await listPage.getToolbar();
 
-    await toolbar.applyFilter({ Filter: grandparentName });
+    await toolbar.applyFilter({ Search: grandparentName });
     if ((await listPage.getGroupRow(grandparentName).count()) === 0) {
       const modal = await listPage.toolbarOpenCreateGroupModal();
       await modal.clearAndFillName(grandparentName);
@@ -722,7 +722,7 @@ Given(
 
     await toolbar.clearAllFilters();
 
-    await toolbar.applyFilter({ Filter: parentName });
+    await toolbar.applyFilter({ Search: parentName });
     if ((await listPage.getGroupRow(parentName).count()) === 0) {
       const modal = await listPage.toolbarOpenCreateGroupModal();
       await modal.clearAndFillName(parentName);
@@ -734,7 +734,7 @@ Given(
 
     await toolbar.clearAllFilters();
 
-    await toolbar.applyFilter({ Filter: childName });
+    await toolbar.applyFilter({ Search: childName });
     if ((await listPage.getGroupRow(childName).count()) === 0) {
       const modal = await listPage.toolbarOpenCreateGroupModal();
       await modal.clearAndFillName(childName);
@@ -799,7 +799,7 @@ When(
   async ({ page }, sbomName: string) => {
     const detailPage = await SbomGroupDetailPage.fromCurrentPage(page);
     const toolbar = await detailPage.getToolbar();
-    await toolbar.applyFilter({ "Filter text": sbomName });
+    await toolbar.applyFilter({ Search: sbomName });
   },
 );
 

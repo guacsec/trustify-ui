@@ -24,7 +24,9 @@ export const ModelToolbar: React.FC<ModelToolbarProps> = ({ showFilters }) => {
   return (
     <Toolbar {...toolbarProps} aria-label="model-toolbar">
       <ToolbarContent>
-        {showFilters && <FilterToolbar {...filterToolbarProps} />}
+        {showFilters && (
+          <FilterToolbar {...filterToolbarProps} showFiltersSideBySide />
+        )}
         <ToolbarItem {...paginationToolbarItemProps}>
           <SimplePagination
             idPrefix="model-table"
