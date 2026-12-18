@@ -21,8 +21,8 @@ import type {
 import { useFetchSbomsAdvisory } from "@app/queries/sboms";
 
 const areVulnerabilityOfSbomEqual = (
-  a: VulnerabilityOfSbom,
-  b: VulnerabilityOfSbom | FlatVulnerabilityOfSbom,
+  a: FindingOfSbom,
+  b: FindingOfSbom | FlatVulnerabilityOfSbom,
 ) => {
   return (
     a.vulnerability.identifier === b.vulnerability.identifier &&
@@ -51,10 +51,35 @@ type PurlAnalysis =
   | { isOrphan: true; parentName: string }
   | { isOrphan: false; purlSummary: PurlSummary };
 
-interface VulnerabilityOfSbom {
+/**
+ * Identifier prefix of Lightwell remediation records. Mirrors `RECORD_PREFIX`
+ * in trustify's `modules/fundamental/src/lightwell.rs`.
+ */
+export const LIGHTWELL_ADVISORY_PREFIX = "RHLW-";
+
+/**
+ * Whether an advisory is a Lightwell remediation record. Such records only
+ * supply fixed versions; they never establish a finding, a score or a
+ * description.
+ */
+export const isLightwellAdvisory = (
+  advisory: Pick<AdvisoryHead, "identifier">,
+) => advisory.identifier.startsWith(LIGHTWELL_ADVISORY_PREFIX);
+
+/** A Lightwell advisory offering fixes for a finding established elsewhere. */
+export type RemediationFromAnalysis = {
+  advisory: AdvisoryHead;
+  fixedVersions: string[];
+};
+
+/** One vulnerability row of an SBOM, grouped by identifier and status. */
+export interface VulnerabilityOfSbom {
   vulnerability: SbomStatus;
   vulnerabilityStatus: VulnerabilityStatus;
+  /** Advisories that establish the finding; candidates for the score. */
   advisories: Map<string, AdvisoryFromAnalysis>;
+  /** Lightwell advisories offering fixes for this finding, by identifier. */
+  remediations: Map<string, RemediationFromAnalysis>;
   purls: Map<string, PurlAnalysis>;
   opinionatedAdvisory: {
     advisory: AdvisoryHead | null;
@@ -62,6 +87,8 @@ interface VulnerabilityOfSbom {
     extendedSeverity: ExtendedSeverity;
   };
 }
+
+type FindingOfSbom = Omit<VulnerabilityOfSbom, "remediations">;
 
 export type SeveritySummary = {
   total: number;
@@ -117,8 +144,20 @@ const enrichPurlMapWithPackages = (
   });
 };
 
-const advisoryToModels = (advisories: SbomAdvisory[]) => {
-  const vulnerabilities = advisories
+/**
+ * Groups the SBOM advisory statuses into vulnerability rows and summarizes
+ * them by status and severity.
+ *
+ * Lightwell advisories (see {@link isLightwellAdvisory}) are not finding
+ * sources: they never create a row, never provide its description and never
+ * compete for its score. Their statuses are attached as remediation evidence
+ * to the row with the same identifier and status, when one exists.
+ */
+export const advisoryToModels = (advisories: SbomAdvisory[]) => {
+  const findingAdvisories = advisories.filter((a) => !isLightwellAdvisory(a));
+  const lightwellAdvisories = advisories.filter(isLightwellAdvisory);
+
+  const findings = findingAdvisories
     .flatMap((advisory) => {
       return (advisory.status ?? []).map((sbomStatus) => {
         const result: FlatVulnerabilityOfSbom = {
@@ -138,7 +177,7 @@ const advisoryToModels = (advisories: SbomAdvisory[]) => {
         return areVulnerabilityOfSbomEqual(item, current);
       });
 
-      let result: VulnerabilityOfSbom[];
+      let result: FindingOfSbom[];
 
       if (existingElement) {
         const arrayWithoutExistingItem = prev.filter(
@@ -208,7 +247,7 @@ const advisoryToModels = (advisories: SbomAdvisory[]) => {
           opinionatedScore?.severity,
         );
 
-        const updatedItemInArray: VulnerabilityOfSbom = {
+        const updatedItemInArray: FindingOfSbom = {
           // existing element
           vulnerability: existingElement.vulnerability,
           vulnerabilityStatus: existingElement.vulnerabilityStatus,
@@ -244,7 +283,7 @@ const advisoryToModels = (advisories: SbomAdvisory[]) => {
         const purls = new Map<string, PurlAnalysis>();
         enrichPurlMapWithPackages(purls, current.packages);
 
-        const newItemInArray: VulnerabilityOfSbom = {
+        const newItemInArray: FindingOfSbom = {
           vulnerability: current.vulnerability,
           vulnerabilityStatus: current.vulnerabilityStatus,
           advisories,
@@ -259,7 +298,27 @@ const advisoryToModels = (advisories: SbomAdvisory[]) => {
       }
 
       return result;
-    }, [] as VulnerabilityOfSbom[]);
+    }, [] as FindingOfSbom[]);
+
+  const vulnerabilities: VulnerabilityOfSbom[] = findings.map((finding) => {
+    const remediations = new Map<string, RemediationFromAnalysis>();
+    for (const advisory of lightwellAdvisories) {
+      for (const status of advisory.status ?? []) {
+        if (
+          status.identifier === finding.vulnerability.identifier &&
+          status.status === finding.vulnerabilityStatus
+        ) {
+          const existing = remediations.get(advisory.identifier);
+          const fixedVersions = [
+            ...(existing?.fixedVersions ?? []),
+            ...(status.fixed_versions ?? []),
+          ].filter((v, i, all) => all.indexOf(v) === i);
+          remediations.set(advisory.identifier, { advisory, fixedVersions });
+        }
+      }
+    }
+    return { ...finding, remediations };
+  });
 
   const summary = vulnerabilities.reduce(
     (prev, current) => {
