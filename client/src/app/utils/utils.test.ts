@@ -1,8 +1,10 @@
 import type { AxiosError } from "axios";
+import { vi } from "vitest";
 
 import {
   createComparator,
   decodePurl,
+  decomposePurl,
   getAxiosErrorMessage,
   getToolbarChipKey,
 } from "./utils";
@@ -19,6 +21,27 @@ const createAxiosError = (
   }) as AxiosError<unknown>;
 
 describe("utils", () => {
+  /** Verifies quiet parsing changes logging only, not the failure result. */
+  it.each([
+    [undefined, 1],
+    [{ logErrors: false }, 0],
+  ])("decomposePurl logs failures according to %j", (options, calls) => {
+    // Given an observed error log.
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    try {
+      // When parsing a malformed PURL.
+      const result = decomposePurl("not-a-purl", options);
+
+      // Then the failure result is unchanged regardless of logging policy.
+      expect(result).toBeUndefined();
+      expect(consoleError).toHaveBeenCalledTimes(calls);
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
   // getToolbarChipKey
 
   it("getToolbarChipKey: test 'string'", () => {
