@@ -86,7 +86,7 @@ describe("PackageList crypto filter", () => {
     expect(screen.getByText("RSA")).toBeInTheDocument();
 
     // Apply a table filter, which makes the table persist its state in the URL
-    const input = screen.getByLabelText("Filter text filter");
+    const input = screen.getByLabelText("Search filter");
     fireEvent.change(input, { target: { value: "log4j" } });
     fireEvent.keyDown(input, { key: "Enter" });
 

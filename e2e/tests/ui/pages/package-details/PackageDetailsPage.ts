@@ -26,7 +26,7 @@ export class PackageDetailsPage {
     const toolbar = await listPage.getToolbar();
     const table = await listPage.getTable();
 
-    await toolbar.applyFilter({ "Filter text": packageDetail.Name });
+    await toolbar.applyFilter({ Search: packageDetail.Name });
 
     // Get rows matching the package name
     const matchingRows = await table.getRowsByCellValue(packageDetail);

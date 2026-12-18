@@ -38,7 +38,7 @@ export const SbomGroupsProvider: React.FunctionComponent<
     filterCategories: [
       {
         categoryKey: FILTER_TEXT_CATEGORY_KEY,
-        title: "Filter",
+        title: "Search",
         placeholderText: "Search",
         type: FilterType.search,
       },

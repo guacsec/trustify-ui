@@ -13,7 +13,7 @@ const filterByGroupName = async (
   groupName: string,
 ) => {
   const toolbar = await listPage.getToolbar();
-  await toolbar.applyFilter({ Filter: groupName });
+  await toolbar.applyFilter({ Search: groupName });
 };
 
 const createGroup = async (

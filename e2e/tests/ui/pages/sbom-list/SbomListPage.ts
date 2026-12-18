@@ -26,7 +26,7 @@ export class SbomListPage {
       this._page,
       "sbom-toolbar",
       {
-        "Filter text": "string",
+        Search: "string",
         "Created on": "dateRange",
         Label: "typeahead",
         License: "typeahead",

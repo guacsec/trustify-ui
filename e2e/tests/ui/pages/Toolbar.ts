@@ -180,7 +180,7 @@ export class Toolbar<
 
   /**
    * Removes a specific filter chip by clicking its close button
-   * @param filterName the name of the filter category (e.g., "Filter text", "Revision", "Label")
+   * @param filterName the name of the filter category (e.g., "Search", "Revision", "Label")
    * @param chipValue the specific value of the chip to remove
    */
   async removeFilterChip(filterName: TFilterName, chipValue: string) {
@@ -209,7 +209,7 @@ export class Toolbar<
 
   /**
    * Removes all filters from a specific category/group by clicking the group's close button
-   * @param filterName the name of the filter category to remove (e.g., "Filter text", "Revision", "Label")
+   * @param filterName the name of the filter category to remove (e.g., "Search", "Revision", "Label")
    */
   async removeFilterGroup(filterName: TFilterName) {
     const chipGroup = this._toolbar.locator(".pf-m-label-group", {

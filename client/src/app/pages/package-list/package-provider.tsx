@@ -65,7 +65,7 @@ export const PackageSearchProvider: React.FunctionComponent<
     filterCategories: [
       {
         categoryKey: "name",
-        title: "Filter text",
+        title: "Search",
         placeholderText: "Search",
         type: FilterType.search,
       },
