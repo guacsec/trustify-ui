@@ -1,25 +1,25 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { extractName, extractVersion } from "./purl-utils";
+import { getRemediationPackageDisplay } from "./purl-utils";
 
-describe("extractName", () => {
-  it("extracts the package name from a standard maven PURL", () => {
-    expect(extractName("pkg:maven/org.example/commons-compress@1.21.0")).toBe(
-      "commons-compress",
-    );
-  });
+const extractVersion = (purl: string) =>
+  getRemediationPackageDisplay(purl, purl).version;
 
-  it("extracts the package name from a PURL with no namespace", () => {
-    expect(extractName("pkg:npm/lodash@4.17.21")).toBe("lodash");
-  });
-
-  it("falls back to the full PURL when there is no @ separator", () => {
-    const malformed = "not-a-purl";
-    expect(extractName(malformed)).toBe(malformed);
+describe("getRemediationPackageDisplay names", () => {
+  /** Verifies valid names are parsed and invalid names retain the legacy fallback. */
+  it.each([
+    ["pkg:maven/org.example/commons-compress@1.21.0", "commons-compress"],
+    ["pkg:npm/lodash@4.17.21", "lodash"],
+    ["pkg:generic/example?arch=x86", "example"],
+    ["pkg:generic/example%20package", "example package"],
+    ["not-a-purl", "not-a-purl"],
+    ["pkg:generic/example@1.0%ZZ", "example"],
+  ])("displays %s as %s", (purl, name) => {
+    expect(getRemediationPackageDisplay(purl, purl).name).toBe(name);
   });
 });
 
-describe("extractVersion", () => {
+describe("getRemediationPackageDisplay versions", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -59,10 +59,11 @@ describe("extractVersion", () => {
         .mockImplementation(() => {});
 
       // When extracting its display version.
-      const version = extractVersion(purl);
+      const display = getRemediationPackageDisplay(purl, "not-a-purl");
 
       // Then the empty fallback does not emit an error for a handled failure.
-      expect(version).toBe("");
+      expect(display.version).toBe("");
+      expect(display.recommendedVersion).toBe("");
       expect(consoleError).not.toHaveBeenCalled();
     },
   );

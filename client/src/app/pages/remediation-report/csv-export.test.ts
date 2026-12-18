@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { RecommendReportPackage } from "@app/client";
+
 import { downloadCsv } from "./csv-export";
 
 const { mockedSaveAs } = vi.hoisted(() => ({ mockedSaveAs: vi.fn() }));
@@ -23,6 +24,25 @@ const makePackage = (
 describe("downloadCsv", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  /** Verifies CSV uses the parsed package name and decoded recommendation. */
+  it("exports the decoded name without qualifiers", async () => {
+    // Given a versionless current package and a versioned recommendation.
+    mockedSaveAs.mockClear();
+    const pkg = makePackage({
+      purl: "pkg:generic/example%20package?arch=x86",
+      recommended_purl: "pkg:generic/example%20package@2.0%2Bbuild",
+    });
+
+    // When the report is exported.
+    downloadCsv([pkg], new Map([["sbom-id-1", "my-sbom.json"]]));
+    const [blob] = mockedSaveAs.mock.calls[0] as [Blob, string];
+
+    // Then the package and version columns match the report's display fields.
+    expect((await blob.text()).split("\n")[1]).toBe(
+      "example package,,2.0+build,my-sbom.json,CVE-2021-44228",
+    );
   });
 
   /** Verifies decoded formula/control prefixes are exported as quoted text. */
