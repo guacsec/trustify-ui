@@ -29,7 +29,7 @@ export class PackagesTab {
 
   async getToolbar() {
     return await Toolbar.build(this._page, "Package toolbar", {
-      "Filter text": "string",
+      Search: "string",
       License: "multiSelect",
     });
   }

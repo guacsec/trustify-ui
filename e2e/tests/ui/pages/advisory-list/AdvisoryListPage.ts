@@ -20,7 +20,7 @@ export class AdvisoryListPage {
 
   async getToolbar() {
     return await Toolbar.build(this._page, "advisory-toolbar", {
-      "Filter text": "string",
+      Search: "string",
       Revision: "dateRange",
       Label: "typeahead",
     });
