@@ -38,6 +38,17 @@ export class Table<
     return result;
   }
 
+  static async fromLocator<
+    const TColumns extends readonly string[],
+    const TActions extends readonly string[],
+  >(page: Page, table: Locator, columns: TColumns, actions: TActions) {
+    await expect(table).toBeVisible();
+
+    const result = new Table(page, table, columns, actions);
+    await result.waitUntilDataIsLoaded();
+    return result;
+  }
+
   /**
    * @param waitMs - Optional. Milliseconds to wait before checking table data.
    */

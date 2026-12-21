@@ -25,7 +25,8 @@ export class Navigation {
       | "Models"
       | "Advisories"
       | "Importers"
-      | "Licenses",
+      | "Licenses"
+      | "Cryptography",
   ) {
     // By default, we do not initialize navigation at "/"" where the Dashboard is located
     // This should help us to save some time loading pages as the Dashboard fetches too much data
