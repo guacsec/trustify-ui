@@ -16,7 +16,7 @@ import {
   t_global_icon_color_severity_undefined_default as undefinedColor,
 } from "@patternfly/react-tokens";
 
-import type { Score, ScoreType } from "@app/client";
+import type { BaseScore, Score, ScoreType, ScoredVector } from "@app/client";
 import type { ExtendedSeverity, Label, VulnerabilityStatus } from "./models";
 
 type ListType = {
@@ -234,3 +234,18 @@ export const extractPriorityItemBasedOnScoresType = <T>(
     )[0] ?? null
   );
 };
+
+/**
+ * Whether a CVE project score is the vulnerability's aggregate score. The
+ * aggregate is selected across all upstream sources and the response does not
+ * name the source it came from, so a CVE project score is only `Current` when
+ * it is that score: the same CVSS version and the same value. Sharing the
+ * version alone does not make it current.
+ */
+export const isCurrentScore = (
+  score: Pick<ScoredVector, "type" | "value">,
+  baseScore: Pick<BaseScore, "type" | "score"> | null | undefined,
+) =>
+  !!baseScore &&
+  score.type === baseScore.type &&
+  score.value === baseScore.score;
