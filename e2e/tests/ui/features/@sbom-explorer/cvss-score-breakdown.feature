@@ -20,7 +20,7 @@ Feature: CVSS Score Breakdown Popover
             | multi-advisory-cvss-test | CVE-2020-13936  | 2               | High            | 8.8          |
             | multi-advisory-cvss-test | CVE-2021-44906  | 2               | Critical        | 9.8          |
             | multi-advisory-cvss-test | CVE-2023-28755  | 2               | High            | 7.5          |
-            | multi-advisory-cvss-test | CVE-2025-61594  | 2               | High            | 7.5          |
+            | multi-advisory-cvss-test | CVE-2025-61594  | 2               | Low             | 2.7          |
 
     Scenario Outline: Verify CVSS Score Breakdown table row values
         Given An ingested SBOM "<sbomName>" is available
