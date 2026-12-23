@@ -616,7 +616,6 @@ const ImporterExpandedArea: React.FC<ImporterExpandedAreaProps> = ({
       duration: "Duration",
     },
     isPaginationEnabled: true,
-    initialItemsPerPage: 5,
     isSortEnabled: true,
     sortableColumns: ["startDate", "endDate"],
     initialSort: { columnKey: "startDate", direction: "desc" },
