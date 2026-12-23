@@ -139,7 +139,8 @@ export const splitStringAsKeyValue = (v: string): Label => {
 };
 
 /**
- * Determines the favorite ScoreType to be chosen to get the severity
+ * The rank of a CVSS version when selecting a score: the newest version ranks
+ * highest, a missing version lowest.
  * @param val
  * @returns a numeric value of the priority associated to the ScoreType
  */
@@ -151,9 +152,9 @@ const getScoreTypePriority = (val: ScoreType | null) => {
   switch (val) {
     case "2.0":
       return 1;
-    case "3.1":
-      return 2;
     case "3.0":
+      return 2;
+    case "3.1":
       return 3;
     case "4.0":
       return 4;
@@ -162,40 +163,74 @@ const getScoreTypePriority = (val: ScoreType | null) => {
   }
 };
 
+/**
+ * Orders items so that the preferred score comes first: the newest CVSS
+ * version, then the highest score within it. An item without a score comes
+ * last. Ties keep their order (`Array.prototype.sort` is stable).
+ */
+export function compareByScoreFn<T>(
+  scoreExtractor: (
+    elem: T,
+  ) => { type: ScoreType | null; value: number | null } | null,
+) {
+  return (a: T, b: T) => {
+    const scoreA = scoreExtractor(a);
+    const scoreB = scoreExtractor(b);
+    return (
+      getScoreTypePriority(scoreB?.type ?? null) -
+        getScoreTypePriority(scoreA?.type ?? null) ||
+      (scoreB?.value ?? -1) - (scoreA?.value ?? -1)
+    );
+  };
+}
+
+/**
+ * Orders items so that the newest CVSS version comes first (see
+ * {@link compareByScoreFn} to also order by score within a version).
+ */
 export function compareByScoreTypeFn<T>(
   scoreTypeExtractor: (elem: T) => ScoreType | null,
 ) {
   return (a: T, b: T) => {
     return (
-      getScoreTypePriority(scoreTypeExtractor(a)) -
-      getScoreTypePriority(scoreTypeExtractor(b))
+      getScoreTypePriority(scoreTypeExtractor(b)) -
+      getScoreTypePriority(scoreTypeExtractor(a))
     );
   };
 }
 
+/** The preferred score: the newest CVSS version, then the highest score. */
 export const extractPriorityScoreFromScores = (scores: Score[]) => {
   if (scores.length === 0) {
     return null;
   }
 
-  return [...scores].sort(compareByScoreTypeFn((item) => item.type))[0] ?? null;
+  return (
+    [...scores].sort(
+      compareByScoreFn((item) => ({ type: item.type, value: item.value })),
+    )[0] ?? null
+  );
 };
 
+/**
+ * The item with the preferred score: the newest CVSS version, then the
+ * highest score.
+ */
 export const extractPriorityItemBasedOnScoresType = <T>(
   items: T[],
   getScoreType: (item: T) => ScoreType | null,
+  getScoreValue: (item: T) => number | null = () => null,
 ): T | null => {
   if (items.length === 0) {
     return null;
   }
 
   return (
-    [...items].sort((a, b) => {
-      const scoreTypeA = getScoreType(a);
-      const scoreTypeB = getScoreType(b);
-      return (
-        getScoreTypePriority(scoreTypeA) - getScoreTypePriority(scoreTypeB)
-      );
-    })[0] ?? null
+    [...items].sort(
+      compareByScoreFn((item) => ({
+        type: getScoreType(item),
+        value: getScoreValue(item),
+      })),
+    )[0] ?? null
   );
 };

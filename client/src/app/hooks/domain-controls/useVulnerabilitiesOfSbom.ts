@@ -1,7 +1,7 @@
 import React from "react";
 
 import {
-  compareByScoreTypeFn,
+  compareByScoreFn,
   extractPriorityItemBasedOnScoresType,
 } from "@app/api/model-utils";
 import {
@@ -76,7 +76,10 @@ export type RemediationFromAnalysis = {
 export interface VulnerabilityOfSbom {
   vulnerability: SbomStatus;
   vulnerabilityStatus: VulnerabilityStatus;
-  /** Advisories that establish the finding; candidates for the score. */
+  /**
+   * Advisories that establish the finding; candidates for the score. Keyed by
+   * the advisory UUID: CSAF publishers may share a tracking ID.
+   */
   advisories: Map<string, AdvisoryFromAnalysis>;
   /** Lightwell advisories offering fixes for this finding, by identifier. */
   remediations: Map<string, RemediationFromAnalysis>;
@@ -187,6 +190,7 @@ export const advisoryToModels = (advisories: SbomAdvisory[]) => {
         const score = extractPriorityItemBasedOnScoresType(
           current.scores,
           (item) => item.type,
+          (item) => item.value,
         );
         const extendedSeverity = extendedSeverityFromSeverity(score?.severity);
 
@@ -194,7 +198,7 @@ export const advisoryToModels = (advisories: SbomAdvisory[]) => {
         const advisories = new Map<string, AdvisoryFromAnalysis>(
           existingElement.advisories,
         );
-        advisories.set(current.advisory.identifier, {
+        advisories.set(current.advisory.uuid, {
           advisory: current.advisory,
           base_score: current.base_score,
           scores: current.scores,
@@ -206,42 +210,18 @@ export const advisoryToModels = (advisories: SbomAdvisory[]) => {
         const purls = new Map<string, PurlAnalysis>(existingElement.purls);
         enrichPurlMapWithPackages(purls, current.packages);
 
-        // new opinionated advisory
-        let opinionatedAdvisory: AdvisoryHead | null;
-        let opinionatedScore: ScoredVector | null;
-        if (existingElement.opinionatedAdvisory.score?.type !== score?.type) {
-          const preferedAdvisoryScore = [
-            {
-              advisory: existingElement.opinionatedAdvisory.advisory,
-              score: existingElement.opinionatedAdvisory.score,
-            },
-            {
-              advisory: current.advisory,
-              score: score,
-            },
-          ].sort(compareByScoreTypeFn((item) => item.score?.type ?? null))[0]!;
-
-          opinionatedAdvisory = preferedAdvisoryScore.advisory;
-          opinionatedScore = preferedAdvisoryScore.score;
-        } else {
-          const {
-            advisory: newOpinionatedAdvisory,
-            score: newOpinionatedScore,
-          } =
-            (score?.value ?? 0) >
-            (existingElement.opinionatedAdvisory.score?.value ?? 0)
-              ? {
-                  score: score,
-                  advisory: current.advisory,
-                }
-              : {
-                  score: existingElement.opinionatedAdvisory.score,
-                  advisory: existingElement.opinionatedAdvisory.advisory,
-                };
-
-          opinionatedAdvisory = newOpinionatedAdvisory;
-          opinionatedScore = newOpinionatedScore;
-        }
+        // new opinionated advisory: the newest CVSS version, then the highest
+        // score, across the advisories; a tie keeps the earlier advisory
+        const { advisory: opinionatedAdvisory, score: opinionatedScore } = [
+          {
+            advisory: existingElement.opinionatedAdvisory.advisory,
+            score: existingElement.opinionatedAdvisory.score,
+          },
+          {
+            advisory: current.advisory,
+            score: score,
+          },
+        ].sort(compareByScoreFn((item) => item.score))[0]!;
 
         const opinionatedExtendedSeverity = extendedSeverityFromSeverity(
           opinionatedScore?.severity,
@@ -266,12 +246,13 @@ export const advisoryToModels = (advisories: SbomAdvisory[]) => {
         const score = extractPriorityItemBasedOnScoresType(
           current.scores,
           (item) => item.type,
+          (item) => item.value,
         );
         const extendedSeverity = extendedSeverityFromSeverity(score?.severity);
 
         // advisories
         const advisories = new Map<string, AdvisoryFromAnalysis>();
-        advisories.set(current.advisory.identifier, {
+        advisories.set(current.advisory.uuid, {
           advisory: current.advisory,
           base_score: current.base_score,
           scores: current.scores,
