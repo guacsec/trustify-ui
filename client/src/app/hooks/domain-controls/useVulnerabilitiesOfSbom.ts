@@ -1,7 +1,7 @@
 import React from "react";
 
 import {
-  compareByScoreTypeFn,
+  compareByScoreFn,
   extractPriorityItemBasedOnScoresType,
 } from "@app/api/model-utils";
 import {
@@ -21,8 +21,8 @@ import type {
 import { useFetchSbomsAdvisory } from "@app/queries/sboms";
 
 const areVulnerabilityOfSbomEqual = (
-  a: VulnerabilityOfSbom,
-  b: VulnerabilityOfSbom | FlatVulnerabilityOfSbom,
+  a: FindingOfSbom,
+  b: FindingOfSbom | FlatVulnerabilityOfSbom,
 ) => {
   return (
     a.vulnerability.identifier === b.vulnerability.identifier &&
@@ -51,10 +51,38 @@ type PurlAnalysis =
   | { isOrphan: true; parentName: string }
   | { isOrphan: false; purlSummary: PurlSummary };
 
-interface VulnerabilityOfSbom {
+/**
+ * Identifier prefix of Lightwell remediation records. Mirrors `RECORD_PREFIX`
+ * in trustify's `modules/fundamental/src/lightwell.rs`.
+ */
+export const LIGHTWELL_ADVISORY_PREFIX = "RHLW-";
+
+/**
+ * Whether an advisory is a Lightwell remediation record. Such records only
+ * supply fixed versions; they never establish a finding, a score or a
+ * description.
+ */
+export const isLightwellAdvisory = (
+  advisory: Pick<AdvisoryHead, "identifier">,
+) => advisory.identifier.startsWith(LIGHTWELL_ADVISORY_PREFIX);
+
+/** A Lightwell advisory offering fixes for a finding established elsewhere. */
+export type RemediationFromAnalysis = {
+  advisory: AdvisoryHead;
+  fixedVersions: string[];
+};
+
+/** One vulnerability row of an SBOM, grouped by identifier and status. */
+export interface VulnerabilityOfSbom {
   vulnerability: SbomStatus;
   vulnerabilityStatus: VulnerabilityStatus;
+  /**
+   * Advisories that establish the finding; candidates for the score. Keyed by
+   * the advisory UUID: CSAF publishers may share a tracking ID.
+   */
   advisories: Map<string, AdvisoryFromAnalysis>;
+  /** Lightwell advisories offering fixes for this finding, by identifier. */
+  remediations: Map<string, RemediationFromAnalysis>;
   purls: Map<string, PurlAnalysis>;
   opinionatedAdvisory: {
     advisory: AdvisoryHead | null;
@@ -62,6 +90,8 @@ interface VulnerabilityOfSbom {
     extendedSeverity: ExtendedSeverity;
   };
 }
+
+type FindingOfSbom = Omit<VulnerabilityOfSbom, "remediations">;
 
 export type SeveritySummary = {
   total: number;
@@ -117,8 +147,20 @@ const enrichPurlMapWithPackages = (
   });
 };
 
-const advisoryToModels = (advisories: SbomAdvisory[]) => {
-  const vulnerabilities = advisories
+/**
+ * Groups the SBOM advisory statuses into vulnerability rows and summarizes
+ * them by status and severity.
+ *
+ * Lightwell advisories (see {@link isLightwellAdvisory}) are not finding
+ * sources: they never create a row, never provide its description and never
+ * compete for its score. Their statuses are attached as remediation evidence
+ * to the row with the same identifier and status, when one exists.
+ */
+export const advisoryToModels = (advisories: SbomAdvisory[]) => {
+  const findingAdvisories = advisories.filter((a) => !isLightwellAdvisory(a));
+  const lightwellAdvisories = advisories.filter(isLightwellAdvisory);
+
+  const findings = findingAdvisories
     .flatMap((advisory) => {
       return (advisory.status ?? []).map((sbomStatus) => {
         const result: FlatVulnerabilityOfSbom = {
@@ -138,7 +180,7 @@ const advisoryToModels = (advisories: SbomAdvisory[]) => {
         return areVulnerabilityOfSbomEqual(item, current);
       });
 
-      let result: VulnerabilityOfSbom[];
+      let result: FindingOfSbom[];
 
       if (existingElement) {
         const arrayWithoutExistingItem = prev.filter(
@@ -148,6 +190,7 @@ const advisoryToModels = (advisories: SbomAdvisory[]) => {
         const score = extractPriorityItemBasedOnScoresType(
           current.scores,
           (item) => item.type,
+          (item) => item.value,
         );
         const extendedSeverity = extendedSeverityFromSeverity(score?.severity);
 
@@ -155,7 +198,7 @@ const advisoryToModels = (advisories: SbomAdvisory[]) => {
         const advisories = new Map<string, AdvisoryFromAnalysis>(
           existingElement.advisories,
         );
-        advisories.set(current.advisory.identifier, {
+        advisories.set(current.advisory.uuid, {
           advisory: current.advisory,
           base_score: current.base_score,
           scores: current.scores,
@@ -167,48 +210,24 @@ const advisoryToModels = (advisories: SbomAdvisory[]) => {
         const purls = new Map<string, PurlAnalysis>(existingElement.purls);
         enrichPurlMapWithPackages(purls, current.packages);
 
-        // new opinionated advisory
-        let opinionatedAdvisory: AdvisoryHead | null;
-        let opinionatedScore: ScoredVector | null;
-        if (existingElement.opinionatedAdvisory.score?.type !== score?.type) {
-          const preferedAdvisoryScore = [
-            {
-              advisory: existingElement.opinionatedAdvisory.advisory,
-              score: existingElement.opinionatedAdvisory.score,
-            },
-            {
-              advisory: current.advisory,
-              score: score,
-            },
-          ].sort(compareByScoreTypeFn((item) => item.score?.type ?? null))[0]!;
-
-          opinionatedAdvisory = preferedAdvisoryScore.advisory;
-          opinionatedScore = preferedAdvisoryScore.score;
-        } else {
-          const {
-            advisory: newOpinionatedAdvisory,
-            score: newOpinionatedScore,
-          } =
-            (score?.value ?? 0) >
-            (existingElement.opinionatedAdvisory.score?.value ?? 0)
-              ? {
-                  score: score,
-                  advisory: current.advisory,
-                }
-              : {
-                  score: existingElement.opinionatedAdvisory.score,
-                  advisory: existingElement.opinionatedAdvisory.advisory,
-                };
-
-          opinionatedAdvisory = newOpinionatedAdvisory;
-          opinionatedScore = newOpinionatedScore;
-        }
+        // new opinionated advisory: the newest CVSS version, then the highest
+        // score, across the advisories; a tie keeps the earlier advisory
+        const { advisory: opinionatedAdvisory, score: opinionatedScore } = [
+          {
+            advisory: existingElement.opinionatedAdvisory.advisory,
+            score: existingElement.opinionatedAdvisory.score,
+          },
+          {
+            advisory: current.advisory,
+            score: score,
+          },
+        ].sort(compareByScoreFn((item) => item.score))[0]!;
 
         const opinionatedExtendedSeverity = extendedSeverityFromSeverity(
           opinionatedScore?.severity,
         );
 
-        const updatedItemInArray: VulnerabilityOfSbom = {
+        const updatedItemInArray: FindingOfSbom = {
           // existing element
           vulnerability: existingElement.vulnerability,
           vulnerabilityStatus: existingElement.vulnerabilityStatus,
@@ -227,12 +246,13 @@ const advisoryToModels = (advisories: SbomAdvisory[]) => {
         const score = extractPriorityItemBasedOnScoresType(
           current.scores,
           (item) => item.type,
+          (item) => item.value,
         );
         const extendedSeverity = extendedSeverityFromSeverity(score?.severity);
 
         // advisories
         const advisories = new Map<string, AdvisoryFromAnalysis>();
-        advisories.set(current.advisory.identifier, {
+        advisories.set(current.advisory.uuid, {
           advisory: current.advisory,
           base_score: current.base_score,
           scores: current.scores,
@@ -244,7 +264,7 @@ const advisoryToModels = (advisories: SbomAdvisory[]) => {
         const purls = new Map<string, PurlAnalysis>();
         enrichPurlMapWithPackages(purls, current.packages);
 
-        const newItemInArray: VulnerabilityOfSbom = {
+        const newItemInArray: FindingOfSbom = {
           vulnerability: current.vulnerability,
           vulnerabilityStatus: current.vulnerabilityStatus,
           advisories,
@@ -259,7 +279,27 @@ const advisoryToModels = (advisories: SbomAdvisory[]) => {
       }
 
       return result;
-    }, [] as VulnerabilityOfSbom[]);
+    }, [] as FindingOfSbom[]);
+
+  const vulnerabilities: VulnerabilityOfSbom[] = findings.map((finding) => {
+    const remediations = new Map<string, RemediationFromAnalysis>();
+    for (const advisory of lightwellAdvisories) {
+      for (const status of advisory.status ?? []) {
+        if (
+          status.identifier === finding.vulnerability.identifier &&
+          status.status === finding.vulnerabilityStatus
+        ) {
+          const existing = remediations.get(advisory.identifier);
+          const fixedVersions = [
+            ...(existing?.fixedVersions ?? []),
+            ...(status.fixed_versions ?? []),
+          ].filter((v, i, all) => all.indexOf(v) === i);
+          remediations.set(advisory.identifier, { advisory, fixedVersions });
+        }
+      }
+    }
+    return { ...finding, remediations };
+  });
 
   const summary = vulnerabilities.reduce(
     (prev, current) => {
