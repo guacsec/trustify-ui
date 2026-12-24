@@ -1,0 +1,1 @@
+import{t}from"./useBranding-BzkQKcx-.js";import{t as e}from"./react-CL8fdZHP.js";var n=e(),r=({title:e})=>{let r=t().application.title,i=e?`${e} | ${r}`:r;return n.jsx(`title`,{children:i})};export{r as t};

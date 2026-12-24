@@ -1,0 +1,1 @@
+import{M as e}from"./useBranding-BzkQKcx-.js";import{t}from"./react-CL8fdZHP.js";var n=t(),r=({value:t})=>n.jsx(n.Fragment,{children:Object.entries(t).map(([t,r])=>n.jsx(e,{isCompact:!0,children:`${t}=${r}`},`${t}=${r}`))});export{r as t};

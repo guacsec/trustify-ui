@@ -1,0 +1,1 @@
+import{r}from"./rolldown-runtime-BLXQ4ufn.js";import{i,t}from"./react-CL8fdZHP.js";import{St as e}from"./useBranding-BzkQKcx-.js";import{a}from"./index-nPSBIPm5.js";var n=r(i(),1),o=t(),s=r=>{let{areMutationsDisabled:i}=n.useContext(a);return o.jsx(e,{...r,isDisabled:i})};export{s as t};

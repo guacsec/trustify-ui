@@ -1,0 +1,1 @@
+import{r}from"./rolldown-runtime-BLXQ4ufn.js";import{i,t}from"./react-CL8fdZHP.js";var e=r(i(),1),n=t(),a=({children:r})=>{let[i,t]=e.useState(!1);return n.jsx(n.Fragment,{children:r(i,t)})};export{a as t};

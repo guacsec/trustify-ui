@@ -1,0 +1,1 @@
+import{E as e,w as n}from"./Bullseye-CjhjTFYK.js";import{t}from"./react-CL8fdZHP.js";import{G as r}from"./index-nPSBIPm5.js";var i=t(),a=t=>{var{children:a,className:o}=t,s=e(t,[`children`,`className`]);return i.jsx(`footer`,Object.assign({},s,{className:n(r.modalBoxFooter,o),children:a}))};a.displayName=`ModalFooter`;export{a as t};

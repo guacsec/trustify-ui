@@ -1,0 +1,1 @@
+import{r}from"./rolldown-runtime-BLXQ4ufn.js";import{i}from"./react-CL8fdZHP.js";import{wn as n}from"./useBranding-BzkQKcx-.js";var e=r(i(),1),t=(r,i)=>e.useMemo(()=>!r||r.length===0?[]:r.map(r=>({...r,[n]:i(r)})),[r,i]);export{t};
