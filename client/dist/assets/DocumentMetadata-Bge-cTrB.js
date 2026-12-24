@@ -1,0 +1,1 @@
+import{t as e}from"./useBranding-DP_er2gw.js";import{t}from"./react-Cd7cGt34.js";var n=t(),r=({title:t})=>{let r=e().application.title,i=t?`${t} | ${r}`:r;return(0,n.jsx)(`title`,{children:i})};export{r as t};
