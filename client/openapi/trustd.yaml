@@ -8288,7 +8288,11 @@ components:
             type: array
             items:
               type: string
-            description: Versions that fix this vulnerability, extracted from "fixed" advisory entries
+            description: |-
+              Versions that fix this vulnerability, extracted from "fixed" advisory entries. Under a
+              Lightwell advisory, the same-line Lightwell builds attributed to it that fix the
+              vulnerability for the packages of this status, in build order; packages with different
+              Lightwell fixes are listed in separate statuses.
           packages:
             type: array
             items:
@@ -8778,6 +8782,10 @@ components:
         properties:
           purl_statuses:
             type: object
+            description: |-
+              The SBOM's matching components by status. Each `purl` is spelled the way SBOMs spell it,
+              with `+` in the version and `/` in `repository_url` unescaped; the other fields are those
+              of every PURL summary.
             additionalProperties:
               type: array
               items:
