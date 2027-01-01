@@ -18,11 +18,11 @@
   "module": "./dist/index.mjs",
   "devDependencies": {
     "ejs": "^7.0.2",
-    "@rollup/plugin-node-resolve": "^16.0.3",
-    "@rollup/plugin-typescript": "^12.3.1",
-    "@rollup/plugin-virtual": "^3.0.3",
+    "@rollup/plugin-node-resolve": "^16.1.0",
+    "@rollup/plugin-typescript": "^12.4.0",
+    "@rollup/plugin-virtual": "^3.1.0",
     "cross-env": "^10.0.0",
-    "rollup": "^4.68.9"
+    "rollup": "^5.2.1"
   },
   "scripts": {
     "clean": "rimraf ./dist",
